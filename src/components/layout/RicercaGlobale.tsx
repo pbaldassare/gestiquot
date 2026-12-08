@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Loader2, Search, ShieldAlert, User } from "lucide-react";
+import { FileText, Loader2, Search, ShieldAlert, User, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +64,9 @@ export default function RicercaGlobale() {
   const naviga = useNavigate();
   const idLista = useId();
   const contenitore = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
+  // Telefono: la casella sta dietro un'icona e si apre a tutta larghezza sopra l'intestazione.
+  const [mobile, setMobile] = useState(false);
   const [testo, setTesto] = useState("");
   const [cercato, setCercato] = useState("");
   const [aperta, setAperta] = useState(false);
@@ -90,14 +93,21 @@ export default function RicercaGlobale() {
     return () => document.removeEventListener("mousedown", chiudi);
   }, []);
 
+  function chiudiMobile() {
+    setMobile(false);
+    setAperta(false);
+    setTesto("");
+  }
+
   function vai(r: Risultato) {
     setAperta(false);
+    setMobile(false);
     setTesto("");
     naviga(r.a);
   }
 
   function tasti(e: React.KeyboardEvent) {
-    if (e.key === "Escape") return setAperta(false);
+    if (e.key === "Escape") return mobile ? chiudiMobile() : setAperta(false);
     if (!risultati.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -115,8 +125,26 @@ export default function RicercaGlobale() {
   const mostra = aperta && cercato.length >= 2;
 
   return (
-    <div ref={contenitore} className="relative hidden w-full max-w-sm sm:block">
-      <label className="relative block">
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setMobile(true);
+          setTimeout(() => campo.current?.focus(), 0);
+        }}
+        aria-label="Cerca clienti, polizze e sinistri"
+        className="flex h-10 w-10 items-center justify-center rounded-lg text-foreground/80 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+      >
+        <Search className="h-5 w-5" strokeWidth={1.5} />
+      </button>
+    <div
+      ref={contenitore}
+      className={cn(
+        "w-full sm:relative sm:block sm:max-w-sm",
+        mobile ? "fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-3" : "hidden",
+      )}
+    >
+      <label className="relative block flex-1">
         <span className="sr-only">Cerca clienti, polizze e sinistri</span>
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -132,13 +160,24 @@ export default function RicercaGlobale() {
             setTesto(e.target.value);
             setAperta(true);
           }}
+          ref={campo}
           onFocus={() => setAperta(true)}
           onKeyDown={tasti}
           className="h-10 w-full rounded-lg border border-input bg-card pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none"
         />
       </label>
+      {mobile && (
+        <button
+          type="button"
+          onClick={chiudiMobile}
+          aria-label="Chiudi la ricerca"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground/80 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+        >
+          <X className="h-5 w-5" strokeWidth={1.5} />
+        </button>
+      )}
       {mostra && (
-        <div className="absolute left-0 right-0 top-12 z-30 overflow-hidden rounded-xl border bg-card shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)]">
+        <div className="absolute left-3 right-3 top-[60px] z-30 sm:left-0 sm:right-0 sm:top-12 overflow-hidden rounded-xl border bg-card shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)]">
           {q.isFetching && !risultati.length ? (
             <p className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground" role="status">
               <Loader2 className="h-4 w-4 animate-spin" /> Cerco…
@@ -178,5 +217,6 @@ export default function RicercaGlobale() {
         </div>
       )}
     </div>
+    </>
   );
 }
