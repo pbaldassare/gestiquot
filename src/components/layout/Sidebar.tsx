@@ -7,6 +7,7 @@ import {
   HandCoins,
   Landmark,
   Percent,
+  Settings,
   ShieldAlert,
   Tags,
   UserCog,
@@ -64,7 +65,10 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
   },
   {
     titolo: "Sistema",
-    voci: [{ a: "/utenti", label: "Utenti", icona: UserCog, ruoli: ["admin_agenzia"] }],
+    voci: [
+      { a: "/utenti", label: "Utenti", icona: UserCog, ruoli: ["admin_agenzia"] },
+      { a: "/impostazioni", label: "Impostazioni", icona: Settings, ruoli: ["admin_agenzia"] },
+    ],
   },
 ];
 

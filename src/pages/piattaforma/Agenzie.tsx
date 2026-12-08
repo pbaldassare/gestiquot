@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { iniziali, type Agenzia } from "@/lib/types";
 import { chiamaUtenti, type Invito } from "@/lib/inviti";
 import EsitoInvito from "@/components/EsitoInvito";
+import Campo from "@/components/Campo";
 import PageHeader from "@/components/layout/PageHeader";
 import StatoPill from "@/components/StatoPill";
 import { Button } from "@/components/ui/button";
@@ -301,13 +302,3 @@ export default function Agenzie() {
   );
 }
 
-function Campo({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="eyebrow">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}

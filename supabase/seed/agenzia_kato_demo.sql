@@ -277,3 +277,32 @@ begin
       'importato', 'DEMO-MOV-LIBERO-' || i);
   end loop;
 end $$;
+
+-- Conti correnti demo (IBAN inventati ma con cifra di controllo valida), movimenti sui conti, rinnovi collegati.
+do $$
+declare ag uuid; c1 uuid; c2 uuid; ib text; bban text; cc int;
+begin
+  select id into ag from gestiquot.agenzie where nome = 'Agenzia Kato';
+  update gestiquot.agenzie set indirizzo = 'Via del Corso 120', cap = '00186', comune = 'Roma', provincia = 'RM', telefono = '06 5550123', pec = 'agenziakato@pec.example.com' where id = ag;
+
+  foreach bban in array array['X9999903200000000123456', 'X9999805400000000098765'] loop
+    for cc in 0..99 loop
+      ib := 'IT' || lpad(cc::text, 2, '0') || bban;
+      exit when gestiquot.iban_valido(ib);
+    end loop;
+    if c1 is null then
+      insert into gestiquot.conti_correnti (agenzia_id, nome, banca, iban, intestatario, predefinito)
+      values (ag, 'Conto premi', 'Banca Demo del Lazio', ib, 'Agenzia Kato', true) returning id into c1;
+    else
+      insert into gestiquot.conti_correnti (agenzia_id, nome, banca, iban, intestatario)
+      values (ag, 'Conto separato provvigioni', 'Credito Demo Italiano', ib, 'Agenzia Kato') returning id into c2;
+    end if;
+  end loop;
+
+  update gestiquot.movimenti_bancari set conto_id = case when abs(hashtext(id::text)) % 10 < 7 then c1 else c2 end where agenzia_id = ag;
+
+  update gestiquot.polizze r set rinnova_id = p.id
+  from gestiquot.polizze p
+  where r.agenzia_id = ag and p.agenzia_id = ag and r.tipo = 'rinnovo' and p.stato = 'scaduta'
+    and p.cliente_id = r.cliente_id and p.ramo_id = r.ramo_id and p.compagnia_id = r.compagnia_id and p.scadenza = r.decorrenza;
+end $$;

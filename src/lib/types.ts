@@ -14,6 +14,23 @@ export interface Agenzia {
   email: string | null;
   attiva: boolean;
   creata_il: string;
+  codice_fiscale: string | null;
+  indirizzo: string | null;
+  cap: string | null;
+  comune: string | null;
+  provincia: string | null;
+  telefono: string | null;
+  pec: string | null;
+}
+
+export interface ContoCorrente {
+  id: string;
+  nome: string;
+  banca: string | null;
+  iban: string;
+  intestatario: string | null;
+  attivo: boolean;
+  predefinito: boolean;
 }
 
 export interface Utente {

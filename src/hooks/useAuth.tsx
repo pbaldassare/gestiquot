@@ -15,6 +15,8 @@ interface AuthState {
   esci: () => Promise<void>;
   /** Solo super-admin: entra in un'agenzia (null = torna alla piattaforma). Ricarica l'app. */
   entraIn: (agenziaId: string | null) => Promise<string | null>;
+  /** Rilegge profilo e nome dell'agenzia (dopo una modifica delle impostazioni). */
+  ricaricaProfilo: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -85,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }
 
-  return <AuthContext.Provider value={{ session, profilo, caricamento, accedi, esci, entraIn }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, profilo, caricamento, accedi, esci, entraIn, ricaricaProfilo: () => caricaProfilo(session) }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

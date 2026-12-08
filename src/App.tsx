@@ -19,6 +19,10 @@ import Compagnie from "@/pages/agenzia/Compagnie";
 import ProvvigioniProduttori from "@/pages/agenzia/ProvvigioniProduttori";
 import ProvvigioniCompagnie from "@/pages/agenzia/ProvvigioniCompagnie";
 import MovimentiBancari from "@/pages/agenzia/MovimentiBancari";
+import Impostazioni from "@/pages/agenzia/Impostazioni";
+import SchedaCliente from "@/pages/agenzia/SchedaCliente";
+import SchedaPolizza from "@/pages/agenzia/SchedaPolizza";
+import SchedaSinistro from "@/pages/agenzia/SchedaSinistro";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
@@ -35,7 +39,16 @@ const pagine: Record<string, () => JSX.Element> = {
   "/provvigioni/produttori": ProvvigioniProduttori,
   "/provvigioni/compagnie": ProvvigioniCompagnie,
   "/movimenti-bancari": MovimentiBancari,
+  "/impostazioni": Impostazioni,
 };
+
+// Schede di dettaglio: fuori dal menu, aperte dai link di elenchi e schede.
+const ruoliAgenzia: Ruolo[] = ["admin_agenzia", "ufficio", "produttore"];
+const schede: [string, () => JSX.Element][] = [
+  ["/clienti/:id", SchedaCliente],
+  ["/polizze/:id", SchedaPolizza],
+  ["/sinistri/:id", SchedaSinistro],
+];
 
 // shortcut: le voci senza pagina mostrano solo la testata; si sostituiscono una alla volta.
 function Segnaposto({ titolo }: { titolo: string }) {
@@ -92,6 +105,9 @@ export default function App() {
                   );
                 }),
               )}
+              {schede.map(([a, Scheda]) => (
+                <Route key={a} path={a} element={<Protetto ruoli={ruoliAgenzia}>{<Scheda />}</Protetto>} />
+              ))}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

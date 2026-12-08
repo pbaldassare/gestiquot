@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { Loader2, LogOut, Menu, Search } from "lucide-react";
+import { Loader2, LogOut, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import Sidebar from "./Sidebar";
+import RicercaGlobale from "./RicercaGlobale";
 
 export default function AppShell() {
   const { profilo, esci, entraIn } = useAuth();
@@ -62,18 +63,7 @@ export default function AppShell() {
           <Button variant="ghost" size="icon" onClick={apriMenu} aria-label="Apri o chiudi il menu" aria-expanded={estesa || mobile}>
             <Menu className="h-5 w-5" strokeWidth={1.5} />
           </Button>
-          {profilo.ruolo !== "super_admin" && (
-            <label className="relative hidden w-full max-w-sm sm:block">
-              <span className="sr-only">Cerca</span>
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              {/* shortcut: ricerca globale non ancora collegata, arriva con clienti e polizze */}
-              <input
-                type="search"
-                placeholder="Cerca targa, nome o CF"
-                className="h-10 w-full rounded-lg border border-input bg-card pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-              />
-            </label>
-          )}
+          {profilo.ruolo !== "super_admin" && <RicercaGlobale />}
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">
               <div className="text-[13px] font-medium">{profilo.nome || profilo.email}</div>
