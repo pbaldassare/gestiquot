@@ -1,71 +1,120 @@
 import { NavLink } from "react-router-dom";
 import {
   BarChart3,
-  Clock,
-  Euro,
-  FileCheck2,
-  Files,
-  FolderOpen,
-  GraduationCap,
-  Lightbulb,
-  Network,
+  Building,
+  Building2,
+  FileText,
+  HandCoins,
+  Landmark,
+  Percent,
   ShieldAlert,
-  SlidersHorizontal,
-  Smartphone,
+  Tags,
+  UserCog,
   Users,
-  Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Ruolo } from "@/lib/types";
 
-// Voci di menu: aggiungi qui una riga e la pagina viene creata in App.tsx.
-export const voci = [
-  { a: "/", label: "Preventivi", icona: Files, end: true },
-  { a: "/polizze", label: "Polizze", icona: FileCheck2 },
-  { a: "/scadenze", label: "Scadenze", icona: Clock },
-  { a: "/rete", label: "Rete", icona: Network },
-  { a: "/clienti", label: "Clienti", icona: Users },
-  { a: "/app", label: "App", icona: Smartphone },
-  { a: "/contabilita", label: "Contabilità", icona: Euro },
-  { a: "/statistiche", label: "Statistiche", icona: BarChart3 },
-  { a: "/sinistri", label: "Sinistri", icona: ShieldAlert },
-  { a: "/strumenti", label: "Strumenti", icona: Wrench },
-  { a: "/suggerimenti", label: "Suggerimenti", icona: Lightbulb },
-  { a: "/formazione", label: "Formazione", icona: GraduationCap },
-  { a: "/impostazioni", label: "Impostazioni", icona: SlidersHorizontal },
-  { a: "/documenti", label: "Documenti", icona: FolderOpen },
+interface Voce {
+  a: string;
+  label: string;
+  icona: LucideIcon;
+  /** Ruoli che vedono la voce. La protezione vera è la RLS: questo filtra solo il menu. */
+  ruoli: Ruolo[];
+}
+
+const AGENZIA: Ruolo[] = ["admin_agenzia", "ufficio"];
+const TUTTI: Ruolo[] = ["admin_agenzia", "ufficio", "produttore"];
+
+// Menu da design/PROGETTO.md («Barra laterale e pagine»).
+export const sezioni: { titolo: string; voci: Voce[] }[] = [
+  {
+    titolo: "Piattaforma",
+    voci: [
+      { a: "/agenzie", label: "Agenzie", icona: Building2, ruoli: ["super_admin"] },
+      { a: "/statistiche", label: "Statistiche", icona: BarChart3, ruoli: ["super_admin"] },
+    ],
+  },
+  {
+    titolo: "Portafoglio",
+    voci: [
+      { a: "/polizze", label: "Polizze", icona: FileText, ruoli: TUTTI },
+      { a: "/sinistri", label: "Sinistri", icona: ShieldAlert, ruoli: TUTTI },
+    ],
+  },
+  {
+    titolo: "Anagrafiche",
+    voci: [
+      { a: "/clienti", label: "Clienti", icona: Users, ruoli: TUTTI },
+      { a: "/classi", label: "Classificazione clienti", icona: Tags, ruoli: AGENZIA },
+      { a: "/compagnie", label: "Compagnie", icona: Building, ruoli: AGENZIA },
+    ],
+  },
+  {
+    titolo: "Provvigioni",
+    voci: [
+      { a: "/provvigioni/produttori", label: "Produttori", icona: HandCoins, ruoli: AGENZIA },
+      { a: "/provvigioni/compagnie", label: "Provvigioni compagnie", icona: Percent, ruoli: AGENZIA },
+    ],
+  },
+  {
+    titolo: "Contabilità",
+    voci: [{ a: "/movimenti-bancari", label: "Movimenti bancari", icona: Landmark, ruoli: AGENZIA }],
+  },
+  {
+    titolo: "Sistema",
+    voci: [{ a: "/utenti", label: "Utenti", icona: UserCog, ruoli: ["admin_agenzia"] }],
+  },
 ];
 
-/** Sidebar a icone; `estesa` mostra anche le etichette. */
-export default function Sidebar({ estesa, onNaviga }: { estesa?: boolean; onNaviga?: () => void }) {
+export function sezioniPer(ruolo: Ruolo) {
+  return sezioni
+    .map((s) => ({ ...s, voci: s.voci.filter((v) => v.ruoli.includes(ruolo)) }))
+    .filter((s) => s.voci.length > 0);
+}
+
+/** Sidebar a icone; `estesa` mostra anche titoli di sezione ed etichette. */
+export default function Sidebar({ ruolo, estesa, onNaviga }: { ruolo: Ruolo; estesa?: boolean; onNaviga?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-rail">
       <div className={cn("flex h-16 shrink-0 items-center gap-2.5", estesa ? "px-4" : "justify-center")}>
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[12px] font-bold text-primary-foreground">
           GQ
         </div>
-        {estesa && <span className="text-[15px] font-semibold">GestiQuot</span>}
+        {estesa && <span className="text-[15px] font-semibold">Gestiquot</span>}
       </div>
 
-      <nav aria-label="Navigazione principale" className="flex-1 space-y-1 overflow-y-auto px-2 py-2">
-        {voci.map((v) => (
-          <NavLink
-            key={v.a}
-            to={v.a}
-            end={v.end}
-            onClick={onNaviga}
-            title={estesa ? undefined : v.label}
-            aria-label={estesa ? undefined : v.label}
-            className={({ isActive }) =>
-              cn(
-                "flex h-10 items-center gap-3 rounded-lg text-[14px] text-foreground/80 transition-colors hover:bg-rail-active/60 hover:text-foreground",
-                estesa ? "px-3" : "justify-center",
-                isActive && "bg-rail-active text-foreground",
-              )
-            }
-          >
-            <v.icona className="h-5 w-5 shrink-0" strokeWidth={1.5} />
-            {estesa && v.label}
-          </NavLink>
+      <nav aria-label="Navigazione principale" className="flex-1 overflow-y-auto px-2 pb-4">
+        {sezioniPer(ruolo).map((s, i) => (
+          <div key={s.titolo} className={cn(i > 0 && (estesa ? "mt-5" : "mt-2 border-t border-rail-active pt-2"))}>
+            {estesa ? (
+              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{s.titolo}</div>
+            ) : (
+              <span className="sr-only">{s.titolo}</span>
+            )}
+            <div className="space-y-1">
+              {s.voci.map((v) => (
+                <NavLink
+                  key={v.a}
+                  to={v.a}
+                  onClick={onNaviga}
+                  title={estesa ? undefined : v.label}
+                  aria-label={estesa ? undefined : v.label}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex h-10 items-center gap-3 rounded-lg text-[14px] text-foreground/80 transition-colors hover:bg-rail-active/60 hover:text-foreground",
+                      estesa ? "px-3" : "justify-center",
+                      isActive && "bg-rail-active font-medium text-foreground",
+                    )
+                  }
+                >
+                  <v.icona className="h-5 w-5 shrink-0" strokeWidth={1.5} />
+                  {estesa && <span className="truncate">{v.label}</span>}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
     </div>

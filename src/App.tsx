@@ -1,24 +1,84 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { Toaster } from "sonner";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
-import { voci } from "@/components/layout/Sidebar";
+import { sezioni, sezioniPer } from "@/components/layout/Sidebar";
+import type { Ruolo } from "@/lib/types";
+import Accedi from "@/pages/Accedi";
+import Attiva from "@/pages/Attiva";
+import Agenzie from "@/pages/piattaforma/Agenzie";
+import Utenti from "@/pages/agenzia/Utenti";
 
-// shortcut: pagine segnaposto, da sostituire con le pagine vere una alla volta.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
+});
+
+const pagine: Record<string, () => JSX.Element> = { "/agenzie": Agenzie, "/utenti": Utenti };
+
+// shortcut: le voci senza pagina mostrano solo la testata; si sostituiscono una alla volta.
 function Segnaposto({ titolo }: { titolo: string }) {
   return <PageHeader titolo={titolo} />;
 }
 
+function Caricamento() {
+  return (
+    <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">
+      <Loader2 className="h-5 w-5 animate-spin" />
+      <span className="sr-only">Caricamento</span>
+    </div>
+  );
+}
+
+function Protetto({ ruoli, children }: { ruoli?: Ruolo[]; children: React.ReactNode }) {
+  const { session, profilo, caricamento } = useAuth();
+  if (caricamento) return <Caricamento />;
+  if (!session || !profilo) return <Navigate to="/accedi" replace />;
+  if (ruoli && !ruoli.includes(profilo.ruolo)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function Home() {
+  const { profilo } = useAuth();
+  return <Navigate to={sezioniPer(profilo!.ruolo)[0]!.voci[0]!.a} replace />;
+}
+
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppShell />}>
-          {voci.map((v) => (
-            <Route key={v.a} path={v.a} element={<Segnaposto titolo={v.label} />} />
-          ))}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/accedi" element={<Accedi />} />
+            <Route path="/attiva" element={<Attiva />} />
+            <Route
+              element={
+                <Protetto>
+                  <AppShell />
+                </Protetto>
+              }
+            >
+              <Route index element={<Home />} />
+              {sezioni.flatMap((s) =>
+                s.voci.map((v) => {
+                  const Pagina = pagine[v.a];
+                  return (
+                    <Route
+                      key={v.a}
+                      path={v.a}
+                      element={<Protetto ruoli={v.ruoli}>{Pagina ? <Pagina /> : <Segnaposto titolo={v.label} />}</Protetto>}
+                    />
+                  );
+                }),
+              )}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+        <Toaster position="bottom-right" richColors closeButton />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }

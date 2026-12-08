@@ -142,10 +142,15 @@ Tre funzioni collegate. Il fornitore dell'IA, i prezzi e la ricarica del wallet 
 - Percentuale di provvigione per compagnia e ramo. Polizze, quietanze e provvigioni arrivano via API dal gestionale di preventivazione.
 - Fornitore IA, prezzi a consumo e ricarica del wallet: rimandati.
 - Stile grafico e colori: quelli degli screenshot in `design/riferimenti/` (vedi `DESIGN.md` nella radice). Deciso l'8/12/2026.
+- I produttori sono utenti Gestiquot (ruolo `produttore`), con la loro percentuale di provvigione. Vedono solo i propri clienti, polizze, quietanze, sinistri e provvigioni.
+- Scheda polizza: tipo (nuova o rinnovo) e note. Nessuna provvigione sulla singola polizza: vale la percentuale per compagnia e ramo. Allegati rimandati.
+- Regola «la polizza è la prima rata incassabile»: non adottata.
+- Elenco dei rami unico per tutta la piattaforma.
+- Inviti: niente email automatiche (l'autenticazione è condivisa con Consulbrokers). Si genera un link di attivazione da inoltrare a mano.
+- La voce di menu si chiama «Provvigioni compagnie».
 
 ### Da decidere
-- [ ] Campi della scheda polizza: provvigione sulla polizza, tipo (nuova o rinnovo), note, uno o più allegati.
-- [ ] Regola «la polizza è la prima rata incassabile»: adottarla o no.
+- [ ] Allegati della polizza: uno o più.
 - [ ] Elenco dei PDF di presentazione per compagnie, produttori e clienti.
 - [ ] Ricongiungimento bancario: se cambia lo stato della quietanza.
 - [ ] Conservazione dei file originali (carte d'identità, polizze) dopo l'estrazione IA.

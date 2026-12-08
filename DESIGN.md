@@ -27,11 +27,21 @@ typography:
     fontSize: "17px"
     fontWeight: 600
     lineHeight: 1.3
+  subtitle:
+    fontFamily: "Lexend, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.3
   body:
     fontFamily: "Lexend, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
+  caption:
+    fontFamily: "Lexend, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.4
   label:
     fontFamily: "Lexend, system-ui, sans-serif"
     fontSize: "11px"
@@ -144,7 +154,9 @@ Neutri freddi grigio-azzurri, un solo accento blu, colori di stato solo nei badg
 ### Hierarchy
 - **Headline** (700, 26px, 1.2): titolo di pagina nella testata.
 - **Title** (600, 17px, 1.3): titolo delle card e delle sezioni.
+- **Subtitle** (600, 15px, 1.3): nome dell'elemento in una card o riga di lista (agenzia, cliente).
 - **Body** (400, 14px, 1.5): testo di riga, campi, descrizioni.
+- **Caption** (400, 12px, 1.4): metadati sotto un nome (email, P.IVA, date), ruolo nell'header.
 - **Label** (600, 11px, 0.12em, MAIUSCOLO): etichette di sezione e di campo, intestazioni di colonna.
 - **Code** (500, 13px, mono): targhe, CF, P.IVA, numeri di polizza.
 
