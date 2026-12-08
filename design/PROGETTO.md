@@ -141,7 +141,7 @@ Tre funzioni collegate. Il fornitore dell'IA, i prezzi e la ricarica del wallet 
 - Agenzia disattivata: blocco totale dell'accesso, dati conservati.
 - Percentuale di provvigione per compagnia e ramo. Polizze, quietanze e provvigioni arrivano via API dal gestionale di preventivazione.
 - Fornitore IA, prezzi a consumo e ricarica del wallet: rimandati.
-- Stile grafico e colori: quelli degli screenshot in `design/riferimenti/` (vedi `design/DESIGN.md`). Deciso l'8/12/2026.
+- Stile grafico e colori: quelli degli screenshot in `design/riferimenti/` (vedi `DESIGN.md` nella radice). Deciso l'8/12/2026.
 
 ### Da decidere
 - [ ] Campi della scheda polizza: provvigione sulla polizza, tipo (nuova o rinnovo), note, uno o più allegati.

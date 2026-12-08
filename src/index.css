@@ -4,7 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Grafica: vedi design/DESIGN.md e design/riferimenti/ */
+/* Grafica: vedi DESIGN.md (token) e design/riferimenti/ (screenshot, solo locali) */
 @layer base {
   :root {
     --background: 210 33% 98%;
