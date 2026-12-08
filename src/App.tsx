@@ -11,12 +11,31 @@ import Accedi from "@/pages/Accedi";
 import Attiva from "@/pages/Attiva";
 import Agenzie from "@/pages/piattaforma/Agenzie";
 import Utenti from "@/pages/agenzia/Utenti";
+import Polizze from "@/pages/agenzia/Polizze";
+import Sinistri from "@/pages/agenzia/Sinistri";
+import Clienti from "@/pages/agenzia/Clienti";
+import Classi from "@/pages/agenzia/Classi";
+import Compagnie from "@/pages/agenzia/Compagnie";
+import ProvvigioniProduttori from "@/pages/agenzia/ProvvigioniProduttori";
+import ProvvigioniCompagnie from "@/pages/agenzia/ProvvigioniCompagnie";
+import MovimentiBancari from "@/pages/agenzia/MovimentiBancari";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
 });
 
-const pagine: Record<string, () => JSX.Element> = { "/agenzie": Agenzie, "/utenti": Utenti };
+const pagine: Record<string, () => JSX.Element> = {
+  "/agenzie": Agenzie,
+  "/utenti": Utenti,
+  "/polizze": Polizze,
+  "/sinistri": Sinistri,
+  "/clienti": Clienti,
+  "/classi": Classi,
+  "/compagnie": Compagnie,
+  "/provvigioni/produttori": ProvvigioniProduttori,
+  "/provvigioni/compagnie": ProvvigioniCompagnie,
+  "/movimenti-bancari": MovimentiBancari,
+};
 
 // shortcut: le voci senza pagina mostrano solo la testata; si sostituiscono una alla volta.
 function Segnaposto({ titolo }: { titolo: string }) {
