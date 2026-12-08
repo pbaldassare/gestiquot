@@ -3,7 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import type { Utente } from "@/lib/types";
 
-type Profilo = Utente & { agenzia: { nome: string } | null };
+/** impersona = super-admin entrato in un'agenzia: ruolo e agenzia sono quelli dell'agenzia. */
+type Profilo = Utente & { agenzia: { nome: string } | null; impersona: boolean };
 
 interface AuthState {
   session: Session | null;
@@ -12,6 +13,8 @@ interface AuthState {
   caricamento: boolean;
   accedi: (email: string, password: string) => Promise<string | null>;
   esci: () => Promise<void>;
+  /** Solo super-admin: entra in un'agenzia (null = torna alla piattaforma). Ricarica l'app. */
+  entraIn: (agenziaId: string | null) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -29,7 +32,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // La RLS restituisce la propria riga solo se utente e agenzia sono attivi.
     const { data } = await supabase.from("utenti").select("*, agenzia:agenzie(nome)").eq("id", s.user.id).maybeSingle();
-    setProfilo((data as Profilo) ?? null);
+    let p = data ? ({ ...data, impersona: false } as Profilo) : null;
+    if (p?.ruolo === "super_admin") {
+      // Il database tratta già il super-admin come admin dell'agenzia in cui è entrato: qui lo rispecchiamo.
+      const { data: imp } = await supabase
+        .from("impersonazioni")
+        .select("agenzia_id, agenzia:agenzie(nome, attiva)")
+        .maybeSingle<{ agenzia_id: string; agenzia: { nome: string; attiva: boolean } | null }>();
+      if (imp?.agenzia?.attiva)
+        p = { ...p, ruolo: "admin_agenzia", agenzia_id: imp.agenzia_id, agenzia: { nome: imp.agenzia.nome }, impersona: true };
+    }
+    setProfilo(p);
     setCaricamento(false);
   }
 
@@ -62,7 +75,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }
 
-  return <AuthContext.Provider value={{ session, profilo, caricamento, accedi, esci }}>{children}</AuthContext.Provider>;
+  async function entraIn(agenziaId: string | null) {
+    const { error } = agenziaId
+      ? await supabase.rpc("entra_in_agenzia", { p_agenzia: agenziaId })
+      : await supabase.rpc("esci_da_agenzia");
+    if (error) return error.message || "Operazione non riuscita.";
+    // ricarica completa: nessun dato in cache dell'agenzia precedente
+    window.location.assign("/");
+    return null;
+  }
+
+  return <AuthContext.Provider value={{ session, profilo, caricamento, accedi, esci, entraIn }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

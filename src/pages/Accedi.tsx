@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export default function Accedi() {
   const { session, profilo, caricamento, accedi, esci } = useAuth();
@@ -59,9 +60,8 @@ export default function Accedi() {
                   <label htmlFor="password" className="eyebrow">
                     Password
                   </label>
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete="current-password"
                     required
                     value={password}

@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
-import { LogOut, Menu, Search } from "lucide-react";
+import { Loader2, LogOut, Menu, Search } from "lucide-react";
+import { toast } from "sonner";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { iniziali, nomeRuolo } from "@/lib/types";
@@ -9,7 +10,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import Sidebar from "./Sidebar";
 
 export default function AppShell() {
-  const { profilo, esci } = useAuth();
+  const { profilo, esci, entraIn } = useAuth();
+  const [uscendo, setUscendo] = useState(false);
   const [estesa, setEstesa] = useState(false); // desktop: icone ↔ icone + etichette
   const [mobile, setMobile] = useState(false); // telefono: menu a scomparsa
   if (!profilo) return null;
@@ -33,6 +35,29 @@ export default function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {profilo.impersona && (
+          <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-foreground px-4 py-2.5 text-[13px] text-white sm:px-6">
+            <span>
+              Sei dentro <strong className="font-semibold">{profilo.agenzia?.nome}</strong> come super-admin: vedi e modifichi i suoi dati
+              come il suo admin.
+            </span>
+            <button
+              className="ml-auto inline-flex h-8 items-center gap-2 rounded-md border border-white/40 px-3 font-medium hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60"
+              disabled={uscendo}
+              onClick={async () => {
+                setUscendo(true);
+                const errore = await entraIn(null);
+                if (errore) {
+                  toast.error(errore);
+                  setUscendo(false);
+                }
+              }}
+            >
+              {uscendo && <Loader2 className="h-4 w-4 animate-spin" />}
+              Esci dall'agenzia
+            </button>
+          </div>
+        )}
         <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b bg-card px-4 sm:px-6">
           <Button variant="ghost" size="icon" onClick={apriMenu} aria-label="Apri o chiudi il menu" aria-expanded={estesa || mobile}>
             <Menu className="h-5 w-5" strokeWidth={1.5} />

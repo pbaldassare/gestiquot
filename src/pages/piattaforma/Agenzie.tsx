@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Loader2, Plus, Search } from "lucide-react";
+import { ChevronRight, Loader2, LogIn, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/hooks/useAuth";
 import { iniziali, type Agenzia } from "@/lib/types";
 import { chiamaUtenti, type Invito } from "@/lib/inviti";
 import EsitoInvito from "@/components/EsitoInvito";
@@ -40,6 +41,17 @@ export default function Agenzie() {
   const [bozza, setBozza] = useState<Bozza | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [invito, setInvito] = useState<Invito | null>(null);
+  const { entraIn } = useAuth();
+  const [entrando, setEntrando] = useState<string | null>(null);
+
+  async function entra(a: Agenzia) {
+    setEntrando(a.id);
+    const errore = await entraIn(a.id);
+    if (errore) {
+      toast.error(errore);
+      setEntrando(null);
+    }
+  }
 
   const { data: agenzie, isLoading, error } = useQuery({
     queryKey: ["agenzie"],
@@ -143,10 +155,10 @@ export default function Agenzie() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filtrate.map((a) => (
-            <li key={a.id}>
+            <li key={a.id} className="flex items-stretch overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40">
               <button
                 onClick={() => apri(a)}
-                className="flex w-full items-center gap-4 rounded-xl border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 focus-visible:border-primary"
+                className="flex min-w-0 flex-1 items-center gap-4 px-4 py-4 text-left focus-visible:bg-muted/60 focus-visible:outline-none"
               >
                 <span
                   aria-hidden
@@ -169,6 +181,17 @@ export default function Agenzie() {
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button>
+              {a.attiva && (
+                <button
+                  onClick={() => entra(a)}
+                  disabled={!!entrando}
+                  aria-label={`Entra come ${a.nome}`}
+                  className="flex w-[72px] shrink-0 flex-col items-center justify-center gap-1 border-l text-[12px] font-medium text-primary hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none disabled:opacity-60"
+                >
+                  {entrando === a.id ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <LogIn className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+                  Entra
+                </button>
+              )}
             </li>
           ))}
         </ul>

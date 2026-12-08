@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 /** Atterraggio del link di attivazione: verifica il token e fa scegliere la password. */
 export default function Attiva() {
@@ -77,9 +77,8 @@ export default function Attiva() {
                   <label htmlFor="password" className="eyebrow">
                     Nuova password
                   </label>
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -93,7 +92,7 @@ export default function Attiva() {
                   <label htmlFor="conferma" className="eyebrow">
                     Ripeti la password
                   </label>
-                  <Input id="conferma" type="password" autoComplete="new-password" value={conferma} onChange={(e) => setConferma(e.target.value)} />
+                  <PasswordInput id="conferma" autoComplete="new-password" value={conferma} onChange={(e) => setConferma(e.target.value)} />
                 </div>
                 {errore && (
                   <p role="alert" className="text-sm text-destructive">
