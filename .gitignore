@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+.env
+# screenshot di riferimento: contengono dati personali reali, solo in locale
+design/riferimenti/

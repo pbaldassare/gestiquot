@@ -1,0 +1,54 @@
+import { Outlet } from "react-router-dom";
+import { CircleUser, Menu, Search } from "lucide-react";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import Sidebar from "./Sidebar";
+
+export default function AppShell() {
+  const [estesa, setEstesa] = useState(false); // desktop: icone ↔ icone + etichette
+  const [mobile, setMobile] = useState(false); // telefono: menu a scomparsa
+
+  const apriMenu = () => (window.matchMedia("(min-width: 768px)").matches ? setEstesa((e) => !e) : setMobile(true));
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className={cn("hidden shrink-0 border-r transition-[width] duration-200 md:block", estesa ? "w-60" : "w-16")}>
+        <div className="sticky top-0 h-screen">
+          <Sidebar estesa={estesa} />
+        </div>
+      </aside>
+
+      <Sheet open={mobile} onOpenChange={setMobile}>
+        <SheetContent side="left" className="w-64 border-0 p-0">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <Sidebar estesa onNaviga={() => setMobile(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b bg-card px-4 sm:px-6">
+          <Button variant="ghost" size="icon" onClick={apriMenu} aria-label="Apri o chiudi il menu" aria-expanded={estesa || mobile}>
+            <Menu className="h-5 w-5" strokeWidth={1.5} />
+          </Button>
+          <label className="relative hidden w-full max-w-sm sm:block">
+            <span className="sr-only">Cerca</span>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              placeholder="Cerca targa, nome o CF"
+              className="h-10 w-full rounded-lg border border-input bg-card pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            />
+          </label>
+          <Button variant="ghost" size="icon" className="ml-auto rounded-full" aria-label="Profilo">
+            <CircleUser className="h-6 w-6" strokeWidth={1.5} />
+          </Button>
+        </header>
+        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
