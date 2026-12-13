@@ -47,7 +47,7 @@ export default function ProvvigioniProduttori() {
 
   return (
     <>
-      <PageHeader titolo="Produttori" />
+      <PageHeader titolo="Provvigioni produttori" />
       <Elenco
         righe={righe}
         caricamento={u.isLoading || p.isLoading}
@@ -55,12 +55,12 @@ export default function ProvvigioniProduttori() {
         chiave={(r) => r.id}
         vuoto="Nessun produttore. Invitane uno da Utenti."
         colonne={[
-          { titolo: "Produttore", cella: (r) => <Doppia su={r.nome || r.email} giu={r.email} /> },
+          { titolo: "Produttore", ordina: (r) => r.nome || r.email, cella: (r) => <Doppia su={r.nome || r.email} giu={r.email} /> },
           { titolo: "Percentuale", numero: true, cella: (r) => percento(r.provvigione_pct) },
           { titolo: "Quietanze", numero: true, cella: (r) => r.quietanze },
           { titolo: "Maturato", numero: true, cella: (r) => euro(r.maturato) },
           { titolo: "Pagato", numero: true, cella: (r) => euro(r.pagato) },
-          { titolo: "Da pagare", numero: true, cella: (r) => <span className="font-semibold">{euro(r.daPagare)}</span> },
+          { titolo: "Da pagare", numero: true, ordina: (r) => r.daPagare, cella: (r) => <span className="font-semibold">{euro(r.daPagare)}</span> },
         ]}
       />
     </>

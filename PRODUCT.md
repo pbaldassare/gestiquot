@@ -26,7 +26,7 @@ Gestionale multi-tenant per agenzie e broker assicurativi: portafoglio (polizze,
 
 ## Operating Context
 
-Ogni pagina è una lista con ricerca e filtri, con la scheda di dettaglio in un pannello laterale. Lavoro su dati assicurativi italiani: codici fiscali, partite IVA, targhe, rami, frazionamenti, quietanze, estratti conto. Caricamenti massivi (API, Excel/CSV, PDF con IA) passano sempre da anteprima e conferma. Documento di progetto completo: `design/PROGETTO.md`.
+Ogni pagina è una lista con ricerca e filtri, con la scheda di dettaglio su una pagina dedicata. Lavoro su dati assicurativi italiani: codici fiscali, partite IVA, targhe, rami, frazionamenti, quietanze, estratti conto. Caricamenti massivi (API, Excel/CSV, PDF con IA) passano sempre da anteprima e conferma. Documento di progetto completo: `design/PROGETTO.md`.
 
 ## Capabilities and Constraints
 

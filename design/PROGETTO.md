@@ -32,7 +32,7 @@ Ci sono due livelli separati: la piattaforma (solo il super-admin) e l'agenzia. 
 
 ## Barra laterale e pagine
 
-Ogni voce ha una lista con ricerca e filtri e una scheda di dettaglio che si apre in un pannello laterale.
+Ogni voce ha una lista con ricerca e filtri e una scheda di dettaglio su una pagina dedicata (i moduli di modifica si aprono in un pannello laterale).
 
 | Sezione | Pagina | Contenuto minimo |
 |---|---|---|
@@ -147,11 +147,11 @@ Tre funzioni collegate. Il fornitore dell'IA, i prezzi e la ricarica del wallet 
 - Regola «la polizza è la prima rata incassabile»: non adottata.
 - Elenco dei rami unico per tutta la piattaforma.
 - Inviti: niente email automatiche (l'autenticazione è condivisa con Consulbrokers). Si genera un link di attivazione da inoltrare a mano.
-- La voce di menu si chiama «Provvigioni compagnie».
+- Le voci di menu si chiamano «Provvigioni produttori» e «Provvigioni compagnie».
+- Assistenza: il super-admin può entrare in un'agenzia e vederla come il suo admin («Entra come»); ogni ingresso è registrato.
 
 ### Da decidere
 - [ ] Allegati della polizza: uno o più.
 - [ ] Elenco dei PDF di presentazione per compagnie, produttori e clienti.
 - [ ] Ricongiungimento bancario: se cambia lo stato della quietanza.
 - [ ] Conservazione dei file originali (carte d'identità, polizze) dopo l'estrazione IA.
-- [ ] Accesso del super-admin ai dati di un'agenzia per l'assistenza, oppure mai.

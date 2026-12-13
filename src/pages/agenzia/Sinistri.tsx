@@ -35,16 +35,18 @@ export default function Sinistri() {
         testo={(r) => [r.numero, r.tipo, r.polizza?.numero, r.polizza?.targa, r.polizza?.cliente?.denominazione].join(" ")}
         segnapostoCerca="Numero, targa, cliente…"
         vuoto="Nessun sinistro"
+        tutti="Tutti"
+        a={(r) => `/sinistri/${r.id}`}
         schede={Object.entries(statiSinistro).map(([k, v]) => ({ etichetta: v.label, filtro: (r: Riga) => r.stato === k }))}
         colonne={[
-          { titolo: "Sinistro", cella: (r) => <Doppia su={<Collegamento a={`/sinistri/${r.id}`} mono>{r.numero}</Collegamento>} giu={r.tipo} /> },
-          { titolo: "Cliente", cella: (r) => <Doppia
+          { titolo: "Sinistro", ordina: (r) => r.numero, cella: (r) => <Doppia su={<Collegamento a={`/sinistri/${r.id}`} mono>{r.numero}</Collegamento>} giu={r.tipo} /> },
+          { titolo: "Cliente", ordina: (r) => r.polizza?.cliente?.denominazione, cella: (r) => <Doppia
                 su={r.polizza?.cliente ? <Collegamento a={`/clienti/${r.polizza.cliente.id}`}>{r.polizza.cliente.denominazione}</Collegamento> : "—"}
                 giu={r.polizza ? <Collegamento a={`/polizze/${r.polizza.id}`}>{`Polizza ${r.polizza.numero}${r.polizza.targa ? ` · ${r.polizza.targa}` : ""}`}</Collegamento> : undefined}
               /> },
-          { titolo: "Accaduto", cella: (r) => <Doppia su={data(r.data_accadimento)} giu={`Denunciato ${data(r.data_denuncia)}`} /> },
-          { titolo: "Riserva", numero: true, cella: (r) => euro(r.riserva) },
-          { titolo: "Liquidato", numero: true, cella: (r) => euro(r.liquidato) },
+          { titolo: "Accaduto", ordina: (r) => r.data_accadimento, cella: (r) => <Doppia su={data(r.data_accadimento)} giu={`Denunciato ${data(r.data_denuncia)}`} /> },
+          { titolo: "Riserva", numero: true, ordina: (r) => Number(r.riserva), cella: (r) => euro(r.riserva) },
+          { titolo: "Liquidato", numero: true, ordina: (r) => Number(r.liquidato), cella: (r) => euro(r.liquidato) },
           { titolo: "Stato", cella: (r) => <StatoPill tono={stato(statiSinistro, r.stato).tono}>{stato(statiSinistro, r.stato).label}</StatoPill> },
         ]}
       />

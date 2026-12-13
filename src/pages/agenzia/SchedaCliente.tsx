@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { data, euro } from "@/lib/formato";
 import { stato, statiMovimento, statiPolizza, statiSinistro, tipiCliente } from "@/lib/stati";
-import StatoPill from "@/components/StatoPill";
+import StatoPill, { ClassePill } from "@/components/StatoPill";
 import { Corpo, Dati, Percorso, Riga, Sezione, StatoScheda, Testata, Vuoto } from "@/components/Scheda";
 
 interface Cliente {
@@ -24,7 +24,7 @@ interface Cliente {
   provincia: string | null;
   external_id: string | null;
   creato_il: string;
-  classe: { nome: string } | null;
+  classe: { nome: string; colore: string } | null;
   produttore: { nome: string } | null;
 }
 interface Polizza {
@@ -77,7 +77,7 @@ export default function SchedaCliente() {
     queryKey: ["scheda-cliente", id],
     queryFn: async () => {
       const [c, p, s, r, m] = await Promise.all([
-        supabase.from("clienti").select("*, classe:classi_clienti(nome), produttore:utenti(nome)").eq("id", id!).maybeSingle(),
+        supabase.from("clienti").select("*, classe:classi_clienti(nome, colore), produttore:utenti(nome)").eq("id", id!).maybeSingle(),
         supabase
           .from("polizze")
           .select("id, numero, targa, stato, tipo, decorrenza, scadenza, premio_lordo, ramo:rami(nome), compagnia:compagnie(ragione_sociale)")
@@ -127,7 +127,7 @@ export default function SchedaCliente() {
         pillole={
           <>
             <StatoPill tono="neutro">{tipiCliente[c.tipo] ?? c.tipo}</StatoPill>
-            {c.classe && <StatoPill tono={c.classe.nome === "Top" ? "ok" : "info"}>{c.classe.nome}</StatoPill>}
+            {c.classe && <ClassePill nome={c.classe.nome} colore={c.classe.colore} />}
           </>
         }
         sotto={

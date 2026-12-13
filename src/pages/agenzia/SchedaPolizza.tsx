@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
-import { data, euro, percento } from "@/lib/formato";
+import { data, euro, oggi, percento } from "@/lib/formato";
 import { stato, statiPolizza, statiQuietanza, statiSinistro } from "@/lib/stati";
 import StatoPill from "@/components/StatoPill";
 import { Collegamento, Corpo, Dati, Percorso, Riga, Sezione, StatoScheda, Testata, Vuoto } from "@/components/Scheda";
@@ -141,8 +141,7 @@ export default function SchedaPolizza() {
     <>
       <Percorso
         tappe={[
-          { label: "Clienti", a: "/clienti" },
-          ...(p.cliente ? [{ label: p.cliente.denominazione, a: `/clienti/${p.cliente.id}` }] : []),
+          { label: "Polizze", a: "/polizze" },
           { label: `Polizza ${p.numero}` },
         ]}
       />
@@ -207,7 +206,12 @@ export default function SchedaPolizza() {
                             {pag && ` · bonifico del ${data(pag.data_operazione)}${pag.conto ? ` su ${pag.conto.nome}` : ""}`}
                           </>
                         }
-                        pillole={<StatoPill tono={qs.tono}>{qs.label}</StatoPill>}
+                        pillole={
+                          <>
+                            <StatoPill tono={qs.tono}>{qs.label}</StatoPill>
+                            {x.stato === "da_incassare" && x.dal < oggi() && <StatoPill tono="problema">In ritardo</StatoPill>}
+                          </>
+                        }
                         destra={<span className="font-medium">{euro(x.premio_lordo)}</span>}
                       />
                     );

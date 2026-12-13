@@ -8,6 +8,16 @@ const toni = {
   info: "border-primary/30 bg-primary/10 text-primary",
 };
 
+/** Classe del cliente: pallino con il colore scelto dall'agenzia, testo sempre leggibile. */
+export function ClassePill({ nome, colore }: { nome: string; colore?: string | null }) {
+  return (
+    <StatoPill tono="neutro">
+      <span aria-hidden className="mr-1.5 h-2 w-2 rounded-full" style={{ background: colore ?? "#64748b" }} />
+      {nome}
+    </StatoPill>
+  );
+}
+
 /** Stato sempre come pillola con testo: mai solo colore (DESIGN.md). */
 export default function StatoPill({ tono, children }: { tono: keyof typeof toni; children: React.ReactNode }) {
   return (

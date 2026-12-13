@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Loader2, Plus } from "lucide-react";
+import { Link2, Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { iniziali, nomeRuolo, type Ruolo, type Utente } from "@/lib/types";
@@ -9,6 +9,8 @@ import { useAuth } from "@/hooks/useAuth";
 import PageHeader from "@/components/layout/PageHeader";
 import StatoPill from "@/components/StatoPill";
 import EsitoInvito from "@/components/EsitoInvito";
+import ModuloLaterale, { type Valori } from "@/components/ModuloLaterale";
+import { percento } from "@/lib/formato";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -35,6 +37,20 @@ export default function Utenti() {
     },
     onError: (e) => setErrore(e instanceof Error ? e.message : "Invito non riuscito."),
   });
+
+  const [modifica, setModifica] = useState<(Valori & { id: string }) | null>(null);
+
+  async function salvaUtente(v: Valori) {
+    const pct = v.ruolo === "produttore" && String(v.provvigione_pct).trim() ? Number(String(v.provvigione_pct).replace(",", ".")) : null;
+    if (pct != null && !(pct >= 0 && pct <= 100)) throw new Error("La percentuale deve stare tra 0 e 100.");
+    const r = await supabase
+      .from("utenti")
+      .update({ nome: String(v.nome).trim(), ruolo: v.ruolo, provvigione_pct: pct, attivo: !!v.attivo })
+      .eq("id", modifica!.id)
+      .select("id");
+    if (r.error || !r.data?.length) throw new Error("Salvataggio non riuscito. Riprova.");
+    await qc.invalidateQueries({ queryKey: ["utenti"] });
+  }
 
   const rigenera = useMutation({
     mutationFn: (id: string) => chiamaUtenti<{ invito: Invito }>({ azione: "nuovo_link", utente_id: id }),
@@ -116,12 +132,25 @@ export default function Utenti() {
                   </td>
                   <td className="md:px-6 md:py-4">
                     <StatoPill tono="info">{nomeRuolo[u.ruolo]}</StatoPill>
+                    {u.ruolo === "produttore" && u.provvigione_pct != null && (
+                      <span className="ml-2 text-[12px] tabular-nums text-muted-foreground">{percento(u.provvigione_pct)}</span>
+                    )}
                   </td>
                   <td className="md:px-6 md:py-4">
                     {u.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Disattivato</StatoPill>}
                   </td>
                   <td className="ml-auto md:px-6 md:py-4 md:text-right">
                     {u.id !== profilo!.id && (
+                      <span className="inline-flex flex-wrap justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9"
+                        aria-label={`Modifica ${u.nome || u.email}`}
+                        onClick={() => setModifica({ id: u.id, nome: u.nome, ruolo: u.ruolo, provvigione_pct: u.provvigione_pct == null ? "" : String(u.provvigione_pct), attivo: u.attivo })}
+                      >
+                        <Pencil /> Modifica
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -132,6 +161,7 @@ export default function Utenti() {
                       >
                         {rigenera.isPending && rigenera.variables === u.id ? <Loader2 className="animate-spin" /> : <Link2 />} Nuovo link
                       </Button>
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -140,6 +170,21 @@ export default function Utenti() {
           </table>
         </div>
       )}
+
+      <ModuloLaterale
+        iniziale={modifica}
+        onChiudi={() => setModifica(null)}
+        titolo="Modifica utente"
+        descrizione="Ruolo, percentuale del produttore e accesso."
+        fatto="Utente aggiornato"
+        salva={salvaUtente}
+        campi={[
+          { k: "nome", label: "Nome e cognome" },
+          { k: "ruolo", label: "Ruolo", tipo: "select", opzioni: ruoliInvitabili.map((r) => [r, nomeRuolo[r]]) },
+          { k: "provvigione_pct", label: "Percentuale di provvigione", tipo: "number", mostra: (v) => v.ruolo === "produttore", aiuto: "Quota del produttore, da 0 a 100." },
+          { k: "attivo", label: "Utente attivo", tipo: "spunta", aiuto: "Se lo disattivi non può più accedere; i suoi dati restano." },
+        ]}
+      />
 
       <Sheet open={aperto} onOpenChange={setAperto}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">

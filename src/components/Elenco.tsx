@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Loader2, Search } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowUp, Loader2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizza } from "@/lib/formato";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,8 @@ export interface Colonna<T> {
   /** Numeri e importi: allineati a destra, cifre tabellari. */
   numero?: boolean;
   className?: string;
+  /** Valore su cui ordinare: con questo l'intestazione diventa cliccabile. */
+  ordina?: (r: T) => string | number | null | undefined;
 }
 
 export interface Scheda<T> {
@@ -27,26 +30,55 @@ interface Props<T> {
   testo?: (r: T) => string;
   segnapostoCerca?: string;
   schede?: Scheda<T>[];
+  /** Etichetta della prima scheda: «Tutte» o «Tutti» secondo il genere dell'elenco. */
+  tutti?: string;
+  /** Scheda aperta all'arrivo (0 = tutte). */
+  schedaIniziale?: number;
+  /** Scheda di dettaglio della riga: tutta la riga diventa cliccabile. */
+  a?: (r: T) => string;
   vuoto: string;
   /** Tabelle con molte colonne: scorrono in orizzontale invece di andare a capo. */
   largo?: boolean;
 }
 
-/** Elenco con ricerca e schede per stato. Su telefono ogni riga diventa un blocco impilato. */
-export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave, testo, segnapostoCerca, schede, vuoto, largo }: Props<T>) {
-  const [cerca, setCerca] = useState("");
-  const [scheda, setScheda] = useState(0);
+/** Elenco con ricerca, schede per stato e ordinamento. Su telefono ogni riga diventa un blocco impilato. */
+export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave, testo, segnapostoCerca, schede, tutti = "Tutte", schedaIniziale = 0, a, vuoto, largo }: Props<T>) {
+  const naviga = useNavigate();
+  // Ricerca e scheda stanno nell'indirizzo: tornando da una scheda di dettaglio si ritrova l'elenco com'era.
+  const [params, setParams] = useSearchParams();
+  const imposta = (k: string, v: string) =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      if (v) n.set(k, v);
+      else n.delete(k);
+      return n;
+    }, { replace: true });
+  const [ord, setOrd] = useState<{ i: number; su: boolean } | null>(null);
 
-  const tutte = schede ? [{ etichetta: "Tutte", filtro: () => true } as Scheda<T>, ...schede] : null;
+  const tutte = schede ? [{ etichetta: tutti, filtro: () => true } as Scheda<T>, ...schede] : null;
+  const cerca = testo ? (params.get("q") ?? "") : "";
+  const stato = params.get("stato");
+  const scheda = tutte ? Math.min(stato == null ? schedaIniziale : Number(stato) || 0, tutte.length - 1) : 0;
+  const setCerca = (v: string) => imposta("q", v);
+  const setScheda = (i: number) => imposta("stato", String(i));
 
   const visibili = useMemo(() => {
     let r = righe ?? [];
     if (tutte) r = r.filter(tutte[scheda]!.filtro);
     const q = normalizza(cerca.trim());
     if (q && testo) r = r.filter((x) => normalizza(testo(x)).includes(q));
+    const valore = ord && colonne[ord.i]?.ordina;
+    if (valore) {
+      const verso = ord.su ? 1 : -1;
+      r = [...r].sort((x, y) => {
+        const vx = valore(x), vy = valore(y);
+        if (vx == null || vy == null) return vx == null ? (vy == null ? 0 : 1) : -1; // vuoti in fondo
+        return verso * (typeof vx === "number" && typeof vy === "number" ? vx - vy : String(vx).localeCompare(String(vy), "it", { numeric: true }));
+      });
+    }
     return r;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righe, cerca, scheda]);
+  }, [righe, cerca, scheda, ord]);
 
   if (caricamento)
     return (
@@ -107,16 +139,49 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
           <table className={cn("w-full text-sm", largo && "md:min-w-max")}>
             <thead className="hidden bg-muted text-left md:table-header-group">
               <tr>
-                {colonne.map((c) => (
-                  <th key={c.titolo} scope="col" className={cn("eyebrow whitespace-nowrap px-4 py-3 first:pl-6 last:pr-6", c.numero && "text-right")}>
-                    {c.titolo}
-                  </th>
-                ))}
+                {colonne.map((c, i) => {
+                  const attiva = ord?.i === i;
+                  const Freccia = attiva && !ord.su ? ArrowDown : ArrowUp;
+                  return (
+                    <th
+                      key={c.titolo}
+                      scope="col"
+                      aria-sort={attiva ? (ord.su ? "ascending" : "descending") : undefined}
+                      className={cn("eyebrow whitespace-nowrap px-4 py-3 first:pl-6 last:pr-6", c.numero && "text-right")}
+                    >
+                      {c.ordina ? (
+                        <button
+                          type="button"
+                          onClick={() => setOrd(attiva ? (ord.su ? { i, su: false } : null) : { i, su: true })}
+                          title="Ordina"
+                          className="group inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {c.titolo}
+                          <Freccia aria-hidden className={cn("h-3 w-3", attiva ? "text-primary" : "opacity-0 group-hover:opacity-50")} />
+                        </button>
+                      ) : (
+                        c.titolo
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y">
               {visibili.map((r) => (
-                <tr key={chiave(r)} className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 px-4 py-3.5 md:table-row md:p-0 md:hover:bg-muted/40">
+                <tr
+                  key={chiave(r)}
+                  // la riga porta alla scheda; link e pulsanti al suo interno restano indipendenti (e raggiungibili da tastiera)
+                  onClick={
+                    a
+                      ? (e) => {
+                          if ((e.target as HTMLElement).closest("a, button, input, select") || window.getSelection()?.toString()) return;
+                          naviga(a(r));
+                        }
+                      : undefined
+                  }
+                  className={cn("flex flex-wrap items-baseline gap-x-5 gap-y-1.5 px-4 py-3.5 md:table-row md:p-0 md:hover:bg-muted/40", a && "cursor-pointer")}
+                >
                   {colonne.map((c, i) => (
                     <td
                       key={c.titolo}

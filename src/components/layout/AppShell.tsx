@@ -13,11 +13,15 @@ import RicercaGlobale from "./RicercaGlobale";
 export default function AppShell() {
   const { profilo, esci, entraIn } = useAuth();
   const [uscendo, setUscendo] = useState(false);
-  const [estesa, setEstesa] = useState(false); // desktop: icone ↔ icone + etichette
+  const [estesa, setEstesa] = useState(() => localStorage.getItem("gq-menu-esteso") === "1"); // desktop: icone ↔ icone + etichette, ricordato
   const [mobile, setMobile] = useState(false); // telefono: menu a scomparsa
   if (!profilo) return null;
 
-  const apriMenu = () => (window.matchMedia("(min-width: 768px)").matches ? setEstesa((e) => !e) : setMobile(true));
+  const apriMenu = () => {
+    if (!window.matchMedia("(min-width: 768px)").matches) return setMobile(true);
+    localStorage.setItem("gq-menu-esteso", estesa ? "0" : "1");
+    setEstesa(!estesa);
+  };
   const contesto = profilo.agenzia?.nome ?? "Piattaforma";
 
   return (
@@ -77,7 +81,7 @@ export default function AppShell() {
             >
               {iniziali(profilo.nome || profilo.email)}
             </div>
-            <Button variant="ghost" size="icon" onClick={esci} aria-label="Esci">
+            <Button variant="ghost" size="icon" onClick={() => window.confirm("Uscire da Gestiquot?") && esci()} aria-label="Esci">
               <LogOut className="h-5 w-5" strokeWidth={1.5} />
             </Button>
           </div>

@@ -67,9 +67,7 @@ export default function SchedaSinistro() {
     <>
       <Percorso
         tappe={[
-          { label: "Clienti", a: "/clienti" },
-          ...(p?.cliente ? [{ label: p.cliente.denominazione, a: `/clienti/${p.cliente.id}` }] : []),
-          ...(p ? [{ label: `Polizza ${p.numero}`, a: `/polizze/${p.id}` }] : []),
+          { label: "Sinistri", a: "/sinistri" },
           { label: `Sinistro ${s.numero}` },
         ]}
       />

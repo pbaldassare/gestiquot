@@ -154,7 +154,7 @@ export default function RicercaGlobale() {
           aria-controls={idLista}
           aria-autocomplete="list"
           aria-activedescendant={mostra && risultati.length ? `${idLista}-${attivo}` : undefined}
-          placeholder="Cerca targa, nome o CF"
+          placeholder="Cerca cliente, polizza, targa o sinistro"
           value={testo}
           onChange={(e) => {
             setTesto(e.target.value);

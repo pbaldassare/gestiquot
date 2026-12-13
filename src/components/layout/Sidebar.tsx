@@ -55,7 +55,7 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
   {
     titolo: "Provvigioni",
     voci: [
-      { a: "/provvigioni/produttori", label: "Produttori", icona: HandCoins, ruoli: AGENZIA },
+      { a: "/provvigioni/produttori", label: "Provvigioni produttori", icona: HandCoins, ruoli: AGENZIA },
       { a: "/provvigioni/compagnie", label: "Provvigioni compagnie", icona: Percent, ruoli: AGENZIA },
     ],
   },

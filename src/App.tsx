@@ -52,7 +52,12 @@ const schede: [string, () => JSX.Element][] = [
 
 // shortcut: le voci senza pagina mostrano solo la testata; si sostituiscono una alla volta.
 function Segnaposto({ titolo }: { titolo: string }) {
-  return <PageHeader titolo={titolo} />;
+  return (
+    <>
+      <PageHeader titolo={titolo} />
+      <p className="text-sm text-muted-foreground">Questa pagina non è ancora disponibile.</p>
+    </>
+  );
 }
 
 function Caricamento() {

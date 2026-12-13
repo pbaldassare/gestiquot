@@ -70,13 +70,14 @@ export default function MovimentiBancari() {
         testo={(r) => [r.ordinante, r.causale, r.cliente?.denominazione].join(" ")}
         segnapostoCerca="Ordinante, causale…"
         vuoto="Nessun movimento"
+        tutti="Tutti"
         schede={Object.entries(statiMovimento).map(([k, v]) => ({ etichetta: v.label, filtro: (r: Riga) => r.stato === k }))}
         colonne={[
-          { titolo: "Data", cella: (r) => <Doppia su={data(r.data_operazione)} giu={r.data_valuta ? `Valuta ${data(r.data_valuta)}` : undefined} /> },
+          { titolo: "Data", ordina: (r) => r.data_operazione, cella: (r) => <Doppia su={data(r.data_operazione)} giu={r.data_valuta ? `Valuta ${data(r.data_valuta)}` : undefined} /> },
           { titolo: "Conto", cella: (r) => r.conto?.nome ?? <span className="text-muted-foreground">—</span> },
-          { titolo: "Ordinante", cella: (r) => <Doppia su={r.ordinante ?? "—"} giu={r.cliente ? <Collegamento a={`/clienti/${r.cliente.id}`}>{r.cliente.denominazione}</Collegamento> : undefined} /> },
+          { titolo: "Ordinante", ordina: (r) => r.ordinante, cella: (r) => <Doppia su={r.ordinante ?? "—"} giu={r.cliente ? <Collegamento a={`/clienti/${r.cliente.id}`}>{r.cliente.denominazione}</Collegamento> : undefined} /> },
           { titolo: "Causale", className: "md:max-w-[22rem]", cella: (r) => <span className="text-[13px] text-muted-foreground md:line-clamp-2">{r.causale}</span> },
-          { titolo: "Importo", numero: true, cella: (r) => <span className="font-medium">{euro(r.importo)}</span> },
+          { titolo: "Importo", numero: true, ordina: (r) => Number(r.importo), cella: (r) => <span className="font-medium">{euro(r.importo)}</span> },
           { titolo: "Stato", cella: (r) => <StatoPill tono={stato(statiMovimento, r.stato).tono}>{stato(statiMovimento, r.stato).label}</StatoPill> },
         ]}
       />
