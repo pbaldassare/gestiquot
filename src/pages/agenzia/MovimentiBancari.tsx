@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link2, Undo2, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
+import AbbinaMovimento from "@/components/AbbinaMovimento";
+import CaricaEstratto from "@/components/CaricaEstratto";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { Collegamento } from "@/components/Scheda";
 import { stato, statiMovimento } from "@/lib/stati";
@@ -29,6 +36,17 @@ export default function MovimentiBancari() {
   );
   const { profilo } = useAuth();
   const [conto, setConto] = useState("");
+  const qc = useQueryClient();
+  const [carica, setCarica] = useState(false);
+  const [daAbbinare, setDaAbbinare] = useState<Riga | null>(null);
+
+  async function annulla(r: Riga) {
+    if (!window.confirm("Annullare l'abbinamento? Le rate collegate tornano «Da incassare».")) return;
+    const { error } = await supabase.rpc("annulla_abbinamento", { p_movimento: r.id });
+    if (error) return void toast.error("Annullamento non riuscito.");
+    await Promise.all(["movimenti_bancari", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    toast.success("Abbinamento annullato");
+  }
   const conti = useMemo(() => {
     const m = new Map<string, string>();
     q.data?.forEach((r) => r.conto && m.set(r.conto.id, r.conto.nome));
@@ -56,6 +74,9 @@ export default function MovimentiBancari() {
             </select>
           </label>
         )}
+        <Button className="h-10 px-5" onClick={() => setCarica(true)}>
+          <Upload /> Carica estratto conto
+        </Button>
         {profilo?.ruolo === "admin_agenzia" && (
           <Link to="/impostazioni?scheda=conti" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
             Gestisci i conti
@@ -79,8 +100,24 @@ export default function MovimentiBancari() {
           { titolo: "Causale", className: "md:max-w-[22rem]", cella: (r) => <span className="text-[13px] text-muted-foreground md:line-clamp-2">{r.causale}</span> },
           { titolo: "Importo", numero: true, ordina: (r) => Number(r.importo), cella: (r) => <span className="font-medium">{euro(r.importo)}</span> },
           { titolo: "Stato", cella: (r) => <StatoPill tono={stato(statiMovimento, r.stato).tono}>{stato(statiMovimento, r.stato).label}</StatoPill> },
+          {
+            titolo: "Azioni",
+            numero: true,
+            cella: (r) =>
+              r.stato === "importato" && r.importo > 0 ? (
+                <Button variant="outline" size="sm" className="h-9" onClick={() => setDaAbbinare(r)}>
+                  <Link2 /> Abbina
+                </Button>
+              ) : r.stato === "abbinato" ? (
+                <Button variant="outline" size="sm" className="h-9" onClick={() => annulla(r)}>
+                  <Undo2 /> Annulla
+                </Button>
+              ) : null,
+          },
         ]}
       />
+      <CaricaEstratto aperto={carica} onChiudi={() => setCarica(false)} />
+      <AbbinaMovimento movimento={daAbbinare} onChiudi={() => setDaAbbinare(null)} />
     </>
   );
 }
