@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus } from "lucide-react";
+import { Link2, Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { iniziali, nomeRuolo, type Ruolo, type Utente } from "@/lib/types";
 import { chiamaUtenti, type Invito } from "@/lib/inviti";
@@ -23,6 +24,7 @@ export default function Utenti() {
   const [ruolo, setRuolo] = useState<Ruolo>("ufficio");
   const [errore, setErrore] = useState<string | null>(null);
   const [invito, setInvito] = useState<Invito | null>(null);
+  const [nuovoLink, setNuovoLink] = useState(false); // il pannello mostra un link rigenerato, non un invito
 
   const invita = useMutation({
     mutationFn: () =>
@@ -34,7 +36,18 @@ export default function Utenti() {
     onError: (e) => setErrore(e instanceof Error ? e.message : "Invito non riuscito."),
   });
 
+  const rigenera = useMutation({
+    mutationFn: (id: string) => chiamaUtenti<{ invito: Invito }>({ azione: "nuovo_link", utente_id: id }),
+    onSuccess: (r) => {
+      setInvito(r.invito);
+      setNuovoLink(true);
+      setAperto(true);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Link non generato."),
+  });
+
   function apri() {
+    setNuovoLink(false);
     setEmail("");
     setNome("");
     setRuolo("ufficio");
@@ -54,7 +67,7 @@ export default function Utenti() {
   const { data: utenti, isLoading, error } = useQuery({
     queryKey: ["utenti"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("utenti").select("*").order("nome");
+      const { data, error } = await supabase.from("utenti").select("*").eq("agenzia_id", profilo!.agenzia_id!).order("nome");
       if (error) throw error;
       return data as Utente[];
     },
@@ -84,6 +97,7 @@ export default function Utenti() {
                 <th scope="col" className="eyebrow px-6 py-3">Nome</th>
                 <th scope="col" className="eyebrow px-6 py-3">Ruolo</th>
                 <th scope="col" className="eyebrow px-6 py-3">Stato</th>
+                <th scope="col" className="eyebrow px-6 py-3 text-right">Azioni</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -106,6 +120,20 @@ export default function Utenti() {
                   <td className="md:px-6 md:py-4">
                     {u.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Disattivato</StatoPill>}
                   </td>
+                  <td className="ml-auto md:px-6 md:py-4 md:text-right">
+                    {u.id !== profilo!.id && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9"
+                        disabled={rigenera.isPending}
+                        onClick={() => rigenera.mutate(u.id)}
+                        aria-label={`Nuovo link di accesso per ${u.nome || u.email}`}
+                      >
+                        {rigenera.isPending && rigenera.variables === u.id ? <Loader2 className="animate-spin" /> : <Link2 />} Nuovo link
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -115,9 +143,9 @@ export default function Utenti() {
 
       <Sheet open={aperto} onOpenChange={setAperto}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-          <SheetTitle className="text-xl font-bold">Invita utente</SheetTitle>
+          <SheetTitle className="text-xl font-bold">{nuovoLink ? "Nuovo link di accesso" : "Invita utente"}</SheetTitle>
           <SheetDescription className="text-sm text-muted-foreground">
-            {invito ? "Utente aggiunto all'agenzia." : "Riceverà un link per scegliere la password."}
+            {nuovoLink ? "Il link precedente non vale più." : invito ? "Utente aggiunto all'agenzia." : "Riceverà un link per scegliere la password."}
           </SheetDescription>
 
           {invito ? (

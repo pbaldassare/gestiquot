@@ -44,7 +44,7 @@ export default function Clienti() {
           { titolo: "Cliente", cella: (r) => <Doppia su={<Collegamento a={`/clienti/${r.id}`}>{r.denominazione}</Collegamento>} giu={tipi[r.tipo]} /> },
           { titolo: "CF / P.IVA", cella: (r) => <span className="font-mono text-[13px]">{r.codice_fiscale ?? r.partita_iva ?? "—"}</span> },
           { titolo: "Contatti", cella: (r) => <Doppia su={r.telefono ?? "—"} giu={r.email} /> },
-          { titolo: "Comune", cella: (r) => (r.comune ? `${r.comune} (${r.provincia})` : "—") },
+          { titolo: "Comune", cella: (r) => (r.comune ? (r.provincia ? `${r.comune} (${r.provincia})` : r.comune) : "—") },
           { titolo: "Produttore", cella: (r) => r.produttore?.nome ?? <span className="text-muted-foreground">Diretto agenzia</span> },
           { titolo: "Polizze", numero: true, cella: (r) => r.polizze[0]?.count ?? 0 },
           { titolo: "Classe", cella: (r) => (r.classe ? <StatoPill tono={toniClasse[r.classe.nome] ?? "neutro"}>{r.classe.nome}</StatoPill> : "—") },

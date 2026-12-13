@@ -7,12 +7,13 @@ import { useTabella } from "@/lib/useTabella";
 interface Riga {
   id: string;
   nome: string;
-  regola: string | null;
+  regola: string;
   soglia: number | null;
   ordine: number;
   clienti: { count: number }[];
 }
 
+const regole: Record<string, string> = { manuale: "Assegnata a mano", premio: "Automatica per premio", numero_polizze: "Automatica per numero di polizze" };
 const toni: Record<string, "ok" | "info" | "neutro"> = { Top: "ok", Standard: "info" };
 
 export default function Classi() {
@@ -28,8 +29,8 @@ export default function Classi() {
         vuoto="Nessuna classe"
         colonne={[
           { titolo: "Classe", cella: (r) => <StatoPill tono={toni[r.nome] ?? "neutro"}>{r.nome}</StatoPill> },
-          { titolo: "Regola", cella: (r) => r.regola ?? <span className="text-muted-foreground">Assegnata a mano</span> },
-          { titolo: "Soglia", numero: true, cella: (r) => (r.soglia == null ? "—" : euro(r.soglia)) },
+          { titolo: "Regola", cella: (r) => regole[r.regola] ?? r.regola },
+          { titolo: "Soglia", numero: true, cella: (r) => (r.soglia == null ? "—" : r.regola === "numero_polizze" ? `${r.soglia} polizze` : euro(r.soglia)) },
           { titolo: "Clienti", numero: true, cella: (r) => r.clienti[0]?.count ?? 0 },
         ]}
       />

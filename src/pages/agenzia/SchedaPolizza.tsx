@@ -44,8 +44,13 @@ interface Quietanza {
   premio_lordo: number;
   stato: string;
   data_incasso: string | null;
-  provvigioni: { importo_compagnia: number; importo_produttore: number; percentuale_produttore: number | null; stato_produttore: string }[];
   movimenti_quietanze: { movimento: { data_operazione: string; conto: { nome: string } | null } | null }[];
+}
+interface Provvigione {
+  importo_compagnia: number | null; // null per il produttore
+  importo_produttore: number;
+  percentuale_produttore: number | null;
+  stato_produttore: string;
 }
 interface Sinistro {
   id: string;
@@ -93,20 +98,21 @@ export default function SchedaPolizza() {
       if (pol.rinnova_id) legami.push(`id.eq.${pol.rinnova_id}`);
       if (pol.sostituisce_id) legami.push(`id.eq.${pol.sostituisce_id}`);
 
-      const [col, qt, si, so, st] = await Promise.all([
+      const [col, qt, si, so, st, pv] = await Promise.all([
         supabase.from("polizze").select("id, numero, stato, decorrenza, scadenza, rinnova_id, sostituisce_id").or(legami.join(",")),
         supabase
           .from("quietanze")
           .select(
-            "id, numero_rata, dal, al, premio_lordo, stato, data_incasso, provvigioni(importo_compagnia, importo_produttore, percentuale_produttore, stato_produttore), movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
+            "id, numero_rata, dal, al, premio_lordo, stato, data_incasso, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
           )
           .eq("polizza_id", pol.id)
           .order("numero_rata"),
         supabase.from("sinistri").select("id, numero, tipo, stato, data_accadimento, riserva, liquidato").eq("polizza_id", pol.id).order("data_accadimento", { ascending: false }),
         supabase.from("sospensioni").select("id, data_sospensione, data_riattivazione, motivo, quietanze_congelate").eq("polizza_id", pol.id),
         supabase.from("storni").select("id, data, causale, motivo, importo_rimborsato, gia_incassata").eq("polizza_id", pol.id),
+        supabase.from("provvigioni_polizza").select("importo_compagnia, importo_produttore, percentuale_produttore, stato_produttore").eq("polizza_id", pol.id),
       ]);
-      const errore = col.error ?? qt.error ?? si.error ?? so.error ?? st.error;
+      const errore = col.error ?? qt.error ?? si.error ?? so.error ?? st.error ?? pv.error;
       if (errore) throw errore;
       const collegate = (col.data ?? []) as Collegata[];
       return {
@@ -119,16 +125,16 @@ export default function SchedaPolizza() {
         sinistri: (si.data ?? []) as Sinistro[],
         sospensioni: (so.data ?? []) as unknown as Sospensione[],
         storni: (st.data ?? []) as Storno[],
+        provvigioni: (pv.data ?? []) as Provvigione[],
       };
     },
   });
 
   if (!q.data) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Polizza non trovata" />;
-  const { polizza: p, precedente, successiva, sostituita, sostituitaDa, quietanze, sinistri, sospensioni, storni } = q.data;
+  const { polizza: p, precedente, successiva, sostituita, sostituitaDa, quietanze, sinistri, sospensioni, storni, provvigioni } = q.data;
   const s = stato(statiPolizza, p.stato);
   const incassato = quietanze.filter((x) => x.stato === "incassata").reduce((t, x) => t + Number(x.premio_lordo), 0);
   const daIncassare = quietanze.filter((x) => x.stato === "da_incassare").reduce((t, x) => t + Number(x.premio_lordo), 0);
-  const provvigioni = quietanze.flatMap((x) => x.provvigioni);
   const portafoglio = sospensioni.length + storni.length + (sostituita ? 1 : 0) + (sostituitaDa ? 1 : 0);
 
   return (
@@ -292,7 +298,7 @@ export default function SchedaPolizza() {
                   voci={[
                     ...(staff ? [{ label: "Dalla compagnia", valore: euro(provvigioni.reduce((t, v) => t + Number(v.importo_compagnia), 0)) }] : []),
                     {
-                      label: p.produttore ? `Al produttore (${percento(provvigioni[0]?.percentuale_produttore)})` : "Al produttore",
+                      label: provvigioni[0]?.percentuale_produttore != null ? `Al produttore (${percento(provvigioni[0].percentuale_produttore)})` : "Al produttore",
                       valore: p.produttore ? euro(provvigioni.reduce((t, v) => t + Number(v.importo_produttore), 0)) : "Nessuno: polizza diretta",
                     },
                     {

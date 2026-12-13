@@ -22,7 +22,7 @@ export default function Attiva() {
     const token_hash = params.get("token_hash");
     (async () => {
       if (token_hash) {
-        const { error } = await supabase.auth.verifyOtp({ token_hash, type: "invite" });
+        const { error } = await supabase.auth.verifyOtp({ token_hash, type: params.get("type") === "recovery" ? "recovery" : "invite" });
         if (!error) return setStato("pronto");
       }
       // Link già usato ma sessione aperta (per esempio dopo un ricaricamento): si può comunque scegliere la password.
@@ -63,7 +63,8 @@ export default function Attiva() {
             <>
               <h1 className="text-[26px] font-bold leading-tight">Link non valido</h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Il link di attivazione è già stato usato o è scaduto. Chiedi a chi ti ha invitato di generarne uno nuovo.
+                Il link è già stato usato o è scaduto. Chiedi all'amministratore della tua agenzia di generarne uno nuovo dalla
+                pagina Utenti.
               </p>
             </>
           )}

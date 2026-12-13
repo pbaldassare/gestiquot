@@ -254,7 +254,7 @@ export default function SchedaCliente() {
                       ]),
                   { label: "Telefono", valore: c.telefono ? <a className="text-primary underline-offset-4 hover:underline" href={`tel:${c.telefono.replace(/\s/g, "")}`}>{c.telefono}</a> : "—" },
                   { label: "Email", valore: c.email ? <a className="text-primary underline-offset-4 hover:underline" href={`mailto:${c.email}`}>{c.email}</a> : "—" },
-                  { label: "Indirizzo", valore: c.indirizzo ? `${c.indirizzo}, ${c.cap ?? ""} ${c.comune ?? ""} (${c.provincia ?? ""})` : "—" },
+                  { label: "Indirizzo", valore: c.indirizzo ? [c.indirizzo, [c.cap, c.comune, c.provincia && `(${c.provincia})`].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "—" },
                   { label: "Cliente dal", valore: data(c.creato_il) },
                 ]}
               />

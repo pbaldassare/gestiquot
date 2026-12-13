@@ -78,6 +78,9 @@ export default function Accedi() {
                   Accedi
                 </Button>
               </form>
+              <p className="mt-4 text-[13px] text-muted-foreground">
+                Password dimenticata? Chiedi un nuovo link all'amministratore della tua agenzia.
+              </p>
             </>
           )}
         </div>

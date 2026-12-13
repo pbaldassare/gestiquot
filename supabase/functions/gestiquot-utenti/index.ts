@@ -108,6 +108,27 @@ Deno.serve(async (req) => {
       return json({ invito: await invita(email, testo(corpo.nome), agenziaId, ruolo) });
     }
 
+    // Nuovo link per chi ha perso l'invito o la password.
+    if (corpo.azione === "nuovo_link") {
+      const { data: u } = await admin.from("utenti").select("id, email, agenzia_id").eq("id", testo(corpo.utente_id)).maybeSingle();
+      const puo = u && (io.ruolo === "super_admin" || (io.ruolo === "admin_agenzia" && io.agenzia_id === u.agenzia_id));
+      if (!puo) return json({ errore: "Utente non trovato nella tua agenzia." }, 403);
+      // "invite" riesce solo se l'account non è mai stato attivato.
+      let tipo = "invite";
+      let link = await admin.auth.admin.generateLink({ type: "invite", email: u.email });
+      if (link.error) {
+        // Account già attivo: cambiarne la password vale anche su Consulbrokers (auth condiviso), quindi solo il super-admin.
+        if (io.ruolo !== "super_admin")
+          return json({ errore: "Questo utente ha già attivato l'account. Per una nuova password scrivi all'assistenza Gestiquot." }, 403);
+        tipo = "recovery";
+        link = await admin.auth.admin.generateLink({ type: "recovery", email: u.email });
+        if (link.error) return json({ errore: "Impossibile generare il link." }, 500);
+      }
+      return json({
+        invito: { email: u.email, link: `${origine}/attiva?token_hash=${link.data.properties.hashed_token}&type=${tipo}`, esistente: false },
+      });
+    }
+
     return json({ errore: "Azione non riconosciuta." }, 400);
   } catch (e) {
     return json({ errore: e instanceof Error ? e.message : "Errore imprevisto." }, 400);
