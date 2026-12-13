@@ -29,6 +29,7 @@ const etichette: Record<CampoFile, string> = {
 };
 const select = "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 // shortcut: l'abbinamento delle colonne è ricordato nel browser, per conto; se serve condiviso tra colleghi va salvato sul conto
+const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
 const chiaveMappa = (conto: string) => `gq-estratto-${conto}`;
 
 /** Pannello per caricare un estratto conto (CSV o Excel) su un conto corrente. */
@@ -92,7 +93,7 @@ export default function CaricaEstratto({ aperto, onChiudi }: { aperto: boolean; 
       localStorage.setItem(chiaveMappa(conto), JSON.stringify(mappa));
       await qc.invalidateQueries({ queryKey: ["movimenti_bancari"] });
       const doppi = righe.length - nuovi;
-      toast.success(`${nuovi} movimenti caricati${doppi ? `, ${doppi} erano già presenti` : ""}`);
+      toast.success(`${conta(nuovi, "movimento caricato", "movimenti caricati")}${doppi ? `, ${doppi} già presenti` : ""}`);
       chiudi();
     } catch {
       setErrore("Caricamento non riuscito. Nessun movimento di questo gruppo è stato salvato: riprova.");
@@ -173,9 +174,9 @@ export default function CaricaEstratto({ aperto, onChiudi }: { aperto: boolean; 
                 {esito ? (
                   <div aria-live="polite">
                     <p className="text-sm">
-                      <span className="font-semibold">{esito.movimenti.length} movimenti</span> pronti da caricare
-                      {esito.addebiti > 0 && `, ${esito.addebiti} addebiti esclusi`}
-                      {esito.scartate > 0 && `, ${esito.scartate} righe senza data o importo ignorate`}.
+                      <span className="font-semibold">{conta(esito.movimenti.length, "movimento", "movimenti")}</span> da caricare
+                      {esito.addebiti > 0 && `, ${conta(esito.addebiti, "addebito escluso", "addebiti esclusi")}`}
+                      {esito.scartate > 0 && `, ${conta(esito.scartate, "riga senza data o importo ignorata", "righe senza data o importo ignorate")}`}.
                     </p>
                     {esito.movimenti.length > 0 && (
                       <ul className="mt-3 divide-y rounded-lg border text-[13px]">
@@ -204,7 +205,7 @@ export default function CaricaEstratto({ aperto, onChiudi }: { aperto: boolean; 
             <div className="flex gap-3 pt-2">
               <Button className="h-10 px-5" disabled={invio || !esito?.movimenti.length} onClick={carica}>
                 {invio && <Loader2 className="animate-spin" />}
-                Carica {esito?.movimenti.length ? `${esito.movimenti.length} movimenti` : ""}
+                Carica {esito?.movimenti.length ? conta(esito.movimenti.length, "movimento", "movimenti") : ""}
               </Button>
               <Button variant="outline" className="h-10" onClick={chiudi}>
                 Annulla
