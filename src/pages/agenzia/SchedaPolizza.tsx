@@ -87,7 +87,7 @@ export default function SchedaPolizza() {
     queryFn: async () => {
       const p = await supabase
         .from("polizze")
-        .select("*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:utenti(nome)")
+        .select("*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:produttori(nome)")
         .eq("id", id!)
         .maybeSingle();
       if (p.error) throw p.error;

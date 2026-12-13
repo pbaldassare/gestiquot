@@ -10,6 +10,10 @@ import type { Ruolo } from "@/lib/types";
 import Accedi from "@/pages/Accedi";
 import Attiva from "@/pages/Attiva";
 import Agenzie from "@/pages/piattaforma/Agenzie";
+import Statistiche from "@/pages/piattaforma/Statistiche";
+import Panoramica from "@/pages/agenzia/Panoramica";
+import Produttori from "@/pages/agenzia/Produttori";
+import SchedaProduttore from "@/pages/agenzia/SchedaProduttore";
 import Utenti from "@/pages/agenzia/Utenti";
 import Polizze from "@/pages/agenzia/Polizze";
 import Sinistri from "@/pages/agenzia/Sinistri";
@@ -30,6 +34,9 @@ const queryClient = new QueryClient({
 
 const pagine: Record<string, () => JSX.Element> = {
   "/agenzie": Agenzie,
+  "/statistiche": Statistiche,
+  "/panoramica": Panoramica,
+  "/produttori": Produttori,
   "/utenti": Utenti,
   "/polizze": Polizze,
   "/sinistri": Sinistri,
@@ -48,6 +55,7 @@ const schede: [string, () => JSX.Element][] = [
   ["/clienti/:id", SchedaCliente],
   ["/polizze/:id", SchedaPolizza],
   ["/sinistri/:id", SchedaSinistro],
+  ["/produttori/:id", SchedaProduttore],
 ];
 
 // shortcut: le voci senza pagina mostrano solo la testata; si sostituiscono una alla volta.

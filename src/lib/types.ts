@@ -41,7 +41,6 @@ export interface Utente {
   ruolo: Ruolo;
   attivo: boolean;
   creato_il: string;
-  provvigione_pct: number | null;
 }
 
 /** Iniziali per avatar e monogrammi: "Agenzia Rossi Srl" → "AR". */

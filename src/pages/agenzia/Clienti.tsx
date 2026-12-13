@@ -24,7 +24,7 @@ interface Riga {
 export default function Clienti() {
   const q = useTabella<Riga>(
     "clienti",
-    "id, tipo, denominazione, codice_fiscale, partita_iva, email, telefono, comune, provincia, classe:classi_clienti(nome, colore), produttore:utenti(nome), polizze(count)",
+    "id, tipo, denominazione, codice_fiscale, partita_iva, email, telefono, comune, provincia, classe:classi_clienti(nome, colore), produttore:produttori(nome), polizze(count)",
     { colonna: "denominazione" },
   );
   return (

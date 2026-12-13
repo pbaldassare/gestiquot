@@ -25,7 +25,7 @@ interface Riga {
 export default function Polizze() {
   const q = useTabella<Riga>(
     "polizze",
-    "id, numero, targa, decorrenza, scadenza, premio_lordo, frazionamento, stato, tipo, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome), produttore:utenti(nome)",
+    "id, numero, targa, decorrenza, scadenza, premio_lordo, frazionamento, stato, tipo, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome), produttore:produttori(nome)",
     { colonna: "scadenza" },
   );
   return (

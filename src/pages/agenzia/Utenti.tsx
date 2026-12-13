@@ -10,7 +10,6 @@ import PageHeader from "@/components/layout/PageHeader";
 import StatoPill from "@/components/StatoPill";
 import EsitoInvito from "@/components/EsitoInvito";
 import ModuloLaterale, { type Valori } from "@/components/ModuloLaterale";
-import { percento } from "@/lib/formato";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -41,11 +40,9 @@ export default function Utenti() {
   const [modifica, setModifica] = useState<(Valori & { id: string }) | null>(null);
 
   async function salvaUtente(v: Valori) {
-    const pct = v.ruolo === "produttore" && String(v.provvigione_pct).trim() ? Number(String(v.provvigione_pct).replace(",", ".")) : null;
-    if (pct != null && !(pct >= 0 && pct <= 100)) throw new Error("La percentuale deve stare tra 0 e 100.");
     const r = await supabase
       .from("utenti")
-      .update({ nome: String(v.nome).trim(), ruolo: v.ruolo, provvigione_pct: pct, attivo: !!v.attivo })
+      .update({ nome: String(v.nome).trim(), ruolo: v.ruolo, attivo: !!v.attivo })
       .eq("id", modifica!.id)
       .select("id");
     if (r.error || !r.data?.length) throw new Error("Salvataggio non riuscito. Riprova.");
@@ -132,9 +129,6 @@ export default function Utenti() {
                   </td>
                   <td className="md:px-6 md:py-4">
                     <StatoPill tono="info">{nomeRuolo[u.ruolo]}</StatoPill>
-                    {u.ruolo === "produttore" && u.provvigione_pct != null && (
-                      <span className="ml-2 text-[12px] tabular-nums text-muted-foreground">{percento(u.provvigione_pct)}</span>
-                    )}
                   </td>
                   <td className="md:px-6 md:py-4">
                     {u.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Disattivato</StatoPill>}
@@ -147,7 +141,7 @@ export default function Utenti() {
                         size="sm"
                         className="h-9"
                         aria-label={`Modifica ${u.nome || u.email}`}
-                        onClick={() => setModifica({ id: u.id, nome: u.nome, ruolo: u.ruolo, provvigione_pct: u.provvigione_pct == null ? "" : String(u.provvigione_pct), attivo: u.attivo })}
+                        onClick={() => setModifica({ id: u.id, nome: u.nome, ruolo: u.ruolo, attivo: u.attivo })}
                       >
                         <Pencil /> Modifica
                       </Button>
@@ -175,13 +169,12 @@ export default function Utenti() {
         iniziale={modifica}
         onChiudi={() => setModifica(null)}
         titolo="Modifica utente"
-        descrizione="Ruolo, percentuale del produttore e accesso."
+        descrizione="Nome, ruolo e accesso. Percentuale e anagrafica del produttore stanno in Produttori."
         fatto="Utente aggiornato"
         salva={salvaUtente}
         campi={[
           { k: "nome", label: "Nome e cognome" },
           { k: "ruolo", label: "Ruolo", tipo: "select", opzioni: ruoliInvitabili.map((r) => [r, nomeRuolo[r]]) },
-          { k: "provvigione_pct", label: "Percentuale di provvigione", tipo: "number", mostra: (v) => v.ruolo === "produttore", aiuto: "Quota del produttore, da 0 a 100." },
           { k: "attivo", label: "Utente attivo", tipo: "spunta", aiuto: "Se lo disattivi non può più accedere; i suoi dati restano." },
         ]}
       />

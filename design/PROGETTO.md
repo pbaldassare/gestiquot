@@ -148,6 +148,8 @@ Tre funzioni collegate. Il fornitore dell'IA, i prezzi e la ricarica del wallet 
 - Elenco dei rami unico per tutta la piattaforma.
 - Inviti: niente email automatiche (l'autenticazione è condivisa con Consulbrokers). Si genera un link di attivazione da inoltrare a mano.
 - Le voci di menu si chiamano «Provvigioni produttori» e «Provvigioni compagnie».
+- I produttori hanno un'anagrafica propria (menu «Produttori»): l'account è facoltativo e si collega da solo quando l'invito usa la stessa email.
+- «Panoramica» è la pagina iniziale dell'agenzia; «Statistiche» mostra al super-admin solo conteggi per agenzia.
 - Assistenza: il super-admin può entrare in un'agenzia e vederla come il suo admin («Entra come»); ogni ingresso è registrato.
 
 ### Da decidere

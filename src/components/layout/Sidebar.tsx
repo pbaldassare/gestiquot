@@ -3,6 +3,8 @@ import {
   BarChart3,
   Building,
   Building2,
+  Contact,
+  LayoutDashboard,
   FileText,
   HandCoins,
   Landmark,
@@ -40,6 +42,7 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
   {
     titolo: "Portafoglio",
     voci: [
+      { a: "/panoramica", label: "Panoramica", icona: LayoutDashboard, ruoli: TUTTI },
       { a: "/polizze", label: "Polizze", icona: FileText, ruoli: TUTTI },
       { a: "/sinistri", label: "Sinistri", icona: ShieldAlert, ruoli: TUTTI },
     ],
@@ -48,6 +51,7 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
     titolo: "Anagrafiche",
     voci: [
       { a: "/clienti", label: "Clienti", icona: Users, ruoli: TUTTI },
+      { a: "/produttori", label: "Produttori", icona: Contact, ruoli: AGENZIA },
       { a: "/classi", label: "Classificazione clienti", icona: Tags, ruoli: AGENZIA },
       { a: "/compagnie", label: "Compagnie", icona: Building, ruoli: AGENZIA },
     ],

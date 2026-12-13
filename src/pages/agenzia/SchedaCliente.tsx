@@ -77,7 +77,7 @@ export default function SchedaCliente() {
     queryKey: ["scheda-cliente", id],
     queryFn: async () => {
       const [c, p, s, r, m] = await Promise.all([
-        supabase.from("clienti").select("*, classe:classi_clienti(nome, colore), produttore:utenti(nome)").eq("id", id!).maybeSingle(),
+        supabase.from("clienti").select("*, classe:classi_clienti(nome, colore), produttore:produttori(nome)").eq("id", id!).maybeSingle(),
         supabase
           .from("polizze")
           .select("id, numero, targa, stato, tipo, decorrenza, scadenza, premio_lordo, ramo:rami(nome), compagnia:compagnie(ragione_sociale)")

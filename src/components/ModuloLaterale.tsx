@@ -11,7 +11,7 @@ export type Valori = Record<string, string | boolean>;
 export interface CampoModulo {
   k: string;
   label: string;
-  tipo?: "text" | "email" | "tel" | "number" | "color" | "select" | "spunta";
+  tipo?: "text" | "email" | "tel" | "number" | "date" | "color" | "select" | "spunta";
   opzioni?: [valore: string, etichetta: string][];
   aiuto?: string;
   /** Campo visibile solo se la condizione sui valori correnti è vera. */
@@ -21,6 +21,8 @@ export interface CampoModulo {
 interface Props {
   /** null = chiuso. Cambiando oggetto il modulo riparte da questi valori. */
   iniziale: Valori | null;
+  /** Se chi chiama ricrea «iniziale» a ogni render: il modulo riparte solo quando cambia questa chiave. */
+  chiave?: string | null;
   onChiudi: () => void;
   titolo: string;
   descrizione: string;
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /** Pannello laterale con un modulo semplice: campi di testo, scelte e spunte. */
-export default function ModuloLaterale({ iniziale, onChiudi, titolo, descrizione, campi, salva, fatto }: Props) {
+export default function ModuloLaterale({ iniziale, chiave, onChiudi, titolo, descrizione, campi, salva, fatto }: Props) {
   const [v, setV] = useState<Valori>({});
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
@@ -41,7 +43,8 @@ export default function ModuloLaterale({ iniziale, onChiudi, titolo, descrizione
       setV(iniziale);
       setErrore(null);
     }
-  }, [iniziale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chiave === undefined ? iniziale : chiave]);
 
   async function invia(e: FormEvent) {
     e.preventDefault();

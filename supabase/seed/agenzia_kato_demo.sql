@@ -47,11 +47,15 @@ begin
     (pr[1], 'produttore1@demo.gestiquot.test', 'authenticated', 'authenticated', '{"provider":"email","providers":["email"]}', now(), now()),
     (pr[2], 'produttore2@demo.gestiquot.test', 'authenticated', 'authenticated', '{"provider":"email","providers":["email"]}', now(), now()),
     (pr[3], 'produttore3@demo.gestiquot.test', 'authenticated', 'authenticated', '{"provider":"email","providers":["email"]}', now(), now());
-  insert into gestiquot.utenti (id, agenzia_id, nome, email, ruolo, provvigione_pct) values
-    (uff,   ag, 'Giulia Ferri',   'ufficio@demo.gestiquot.test',     'ufficio',    null),
-    (pr[1], ag, 'Marco Lenzi',    'produttore1@demo.gestiquot.test', 'produttore', pr_pct[1]),
-    (pr[2], ag, 'Sara Benedetti', 'produttore2@demo.gestiquot.test', 'produttore', pr_pct[2]),
-    (pr[3], ag, 'Davide Orsini',  'produttore3@demo.gestiquot.test', 'produttore', pr_pct[3]);
+  insert into gestiquot.utenti (id, agenzia_id, nome, email, ruolo) values
+    (uff,   ag, 'Giulia Ferri',   'ufficio@demo.gestiquot.test',     'ufficio'),
+    (pr[1], ag, 'Marco Lenzi',    'produttore1@demo.gestiquot.test', 'produttore'),
+    (pr[2], ag, 'Sara Benedetti', 'produttore2@demo.gestiquot.test', 'produttore'),
+    (pr[3], ag, 'Davide Orsini',  'produttore3@demo.gestiquot.test', 'produttore');
+  -- l'anagrafica del produttore nasce dal trigger, con la stessa chiave dell'utente
+  for i in 1..3 loop
+    update gestiquot.produttori set provvigione_pct = pr_pct[i] where id = pr[i];
+  end loop;
 
   -- Compagnie inventate, con provvigione per ramo
   for i in 1..array_length(comp_nomi, 1) loop
@@ -152,7 +156,7 @@ begin
     nrate := case r.frazionamento when 'semestrale' then 2 when 'quadrimestrale' then 3 when 'trimestrale' then 4 when 'mensile' then 12 else 1 end;
     mesi := case when r.frazionamento = 'unico' then null else 12 / nrate end;
     select percentuale into pct from gestiquot.compagnie_provvigioni where compagnia_id = r.compagnia_id and ramo_id = r.ramo_id;
-    select provvigione_pct into ppct from gestiquot.utenti where id = r.produttore_id;
+    select provvigione_pct into ppct from gestiquot.produttori where id = r.produttore_id;
     for k in 1..nrate loop
       v_dal := case when mesi is null then r.decorrenza else (r.decorrenza + make_interval(months => (k - 1) * mesi))::date end;
       v_al  := case when mesi is null then r.scadenza else (r.decorrenza + make_interval(months => k * mesi))::date end;
