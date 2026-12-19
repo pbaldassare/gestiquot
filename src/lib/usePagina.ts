@@ -12,6 +12,7 @@ export interface Pagina {
   filtri: Filtro[];
   base?: Filtro;
   iniziale?: number;
+  riepilogoPolizze?: boolean;
 }
 const dimensione = 40;
 
@@ -38,7 +39,7 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
   }
   const numeri = useQuery({
     queryKey: [nome, "conteggi", base, testo, config?.filtri],
-    enabled: !!config,
+    enabled: !!config && !config.riepilogoPolizze,
     queryFn: () =>
       Promise.all(
         [{}, ...config!.filtri].map(async (f) => {
@@ -49,9 +50,35 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
       ),
   });
   const righe = useQuery({
-    queryKey: [nome, "pagina", base, testo, filtro, pagina, ord],
+    queryKey: [
+      nome,
+      "pagina",
+      base,
+      testo,
+      filtro,
+      pagina,
+      ord,
+      config?.ordine,
+      config?.discendente,
+      config?.riepilogoPolizze,
+    ],
     enabled: !!config,
     queryFn: async () => {
+      if (config!.riepilogoPolizze) {
+        const { data, error } = await supabase.rpc("cerca_polizze", {
+          filtri: base,
+          cerca: testo,
+          scheda: filtro.imminente ? "imminente" : (filtro.stato ?? ""),
+          pagina,
+          ordine: ord ? config!.colonne[ord.i]! : config!.ordine,
+          crescente: ord ? ord.su : !config!.discendente,
+        });
+        if (error) throw error;
+        const conteggi = [{}, ...config!.filtri].map(
+          (f: Filtro) => data.conteggi[f.imminente ? "imminente" : String(f.stato ?? "")] ?? 0,
+        );
+        return { righe: data.righe as T[], totale: Number(data.totale), premi: Number(data.premi), conteggi };
+      }
       const inizio = (pagina - 1) * dimensione;
       const { data, count, error } = await query(false, filtro)
         .order(ord ? config!.colonne[ord.i]! : config!.ordine, { ascending: ord ? ord.su : !config!.discendente })
@@ -73,7 +100,8 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
     totale,
     pagine: Math.max(1, Math.ceil(totale / dimensione)),
     righe: righe.data?.righe,
-    numeri: numeri.data,
+    numeri: righe.data?.conteggi ?? numeri.data,
+    premi: righe.data?.premi,
     errore: righe.error ?? numeri.error,
     attesa: righe.isLoading || testo !== raw,
   };

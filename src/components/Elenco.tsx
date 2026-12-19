@@ -23,6 +23,7 @@ export interface Scheda<T> {
 
 interface Props<T> {
   remoto?: Pagina;
+  riepilogo?: (totale: number, premi: number) => ReactNode;
   righe?: T[];
   caricamento?: boolean;
   errore?: unknown;
@@ -46,6 +47,7 @@ interface Props<T> {
 /** Elenco con ricerca, schede per stato e ordinamento. Su telefono ogni riga diventa un blocco impilato. */
 export default function Elenco<T>({
   remoto,
+  riepilogo,
   righe,
   caricamento,
   errore,
@@ -171,6 +173,7 @@ export default function Elenco<T>({
         </div>
       )}
 
+      {riepilogo && !pag.errore && !pag.attesa && pag.premi != null && riepilogo(pag.totale, pag.premi)}
       {remoto && pag.errore ? (
         <p role="alert">Errore di caricamento. Riprova.</p>
       ) : remoto && pag.attesa ? (
@@ -227,7 +230,10 @@ export default function Elenco<T>({
                   onClick={
                     a
                       ? (e) => {
-                          if ((e.target as HTMLElement).closest("a, button, input, select") || window.getSelection()?.toString())
+                          if (
+                            (e.target as HTMLElement).closest("a, button, input, select") ||
+                            window.getSelection()?.toString()
+                          )
                             return;
                           naviga(a(r));
                         }
