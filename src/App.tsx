@@ -33,7 +33,7 @@ import SchedaPolizza from "@/pages/agenzia/SchedaPolizza";
 import SchedaSinistro from "@/pages/agenzia/SchedaSinistro";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } },
 });
 
 const pagine: Record<string, () => JSX.Element> = {

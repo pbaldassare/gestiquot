@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
+import { usePortafoglioOmnia } from "@/hooks/usePortafoglioOmnia";
 import { data, euro } from "@/lib/formato";
 import { useTabella } from "@/lib/useTabella";
 import { Collegamento } from "@/components/Scheda";
@@ -221,6 +222,7 @@ export function Preventivi() {
 }
 function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boolean }) {
   const { profilo } = useAuth();
+  const soloOmnia = usePortafoglioOmnia();
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
   const [params, setParams] = useSearchParams();
   const [incasso, setIncasso] = useState<Riga | null>(null);
@@ -255,16 +257,17 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
   const rami = useTabella<Opzione>("rami", "id,nome", { colonna: "nome" });
   const produttori = useTabella<Opzione>("produttori", "id,nome", { colonna: "nome" });
   const persone = useQuery({
-    queryKey: ["incaricati", profilo?.agenzia_id],
-    enabled: staff,
+    queryKey: ["incaricati", profilo?.agenzia_id, soloOmnia.data],
+    enabled: staff && soloOmnia.isSuccess,
     queryFn: async () => {
-      const { data, error } = await supabase
+      let elenco = supabase
         .from("utenti")
         .select("id,nome,email")
         .eq("agenzia_id", profilo!.agenzia_id!)
         .eq("attivo", true)
-        .in("ruolo", ["admin_agenzia", "ufficio"])
-        .order("nome");
+        .in("ruolo", ["admin_agenzia", "ufficio"]);
+      if (soloOmnia.data) elenco = elenco.not("email", "ilike", "%@demo.gestiquot.test");
+      const { data, error } = await elenco.order("nome");
       if (error) throw error;
       return data.map((u) => ({ id: u.id, nome: u.nome || u.email })) as Opzione[];
     },
@@ -386,7 +389,10 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
             "Tutti gli stati",
             fasi.map((nome) => ({ id: nome, nome })),
           )}
-        {staff && filtro("incaricato", "Tutti gli incaricati", utenti)}
+        {staff && utenti.length > 0 && filtro("incaricato", "Tutti gli incaricati", utenti)}
+        {staff && (persone.error || soloOmnia.error) && (
+          <p role="alert" className="text-sm text-destructive">Elenco incaricati non disponibile.</p>
+        )}
         <button
           className="text-sm text-primary"
           type="button"

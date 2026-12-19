@@ -156,6 +156,9 @@ export default function Utenti() {
                   </td>
                   <td className="md:px-6 md:py-4">
                     <StatoPill tono="info">{nomeRuolo[u.ruolo]}</StatoPill>
+                    {u.email.toLowerCase().endsWith("@demo.gestiquot.test") && (
+                      <StatoPill tono="neutro">Profilo di prova</StatoPill>
+                    )}
                   </td>
                   <td className="md:px-6 md:py-4">
                     {u.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Disattivato</StatoPill>}

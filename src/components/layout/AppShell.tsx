@@ -3,6 +3,7 @@ import { Loader2, LogOut, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { usePresenzaDemo } from "@/hooks/usePresenzaDemo";
+import { usePortafoglioOmnia } from "@/hooks/usePortafoglioOmnia";
 import { cn } from "@/lib/utils";
 import { iniziali, nomeRuolo } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,6 +18,7 @@ export default function AppShell() {
   const [estesa, setEstesa] = useState(() => localStorage.getItem("gq-menu-esteso") === "1"); // desktop: icone ↔ icone + etichette, ricordato
   const [mobile, setMobile] = useState(false); // telefono: menu a scomparsa
   const demo = usePresenzaDemo();
+  const soloOmnia = usePortafoglioOmnia();
   if (!profilo) return null;
 
   const apriMenu = () => {
@@ -70,6 +72,11 @@ export default function AppShell() {
             <Menu className="h-5 w-5" strokeWidth={1.5} />
           </Button>
           {profilo.ruolo !== "super_admin" && <RicercaGlobale />}
+          {soloOmnia.data && (
+            <span className="hidden shrink-0 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary lg:inline">
+              Portafoglio Omnia
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">
               <div className="text-[13px] font-medium">{profilo.nome || profilo.email}</div>
