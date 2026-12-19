@@ -29,6 +29,7 @@ import Elenco, { Doppia, type Colonna } from "@/components/Elenco";
 import StatoPill from "@/components/StatoPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import VerificaEstratto from "@/components/VerificaEstratto";
 import StampaEstratto from "@/components/StampaEstratto";
 import ModuloRiversamento, { type ParametriRimessa } from "@/components/ModuloRiversamento";
 
@@ -65,6 +66,8 @@ export default function EstrattiConto() {
   const nomi: Sezione[] = prod ? ["provvigioni", "pagamenti"] : ["premi", "provvigioni", "riversamenti"];
   const sezione = nomi.find((n) => n === params.get("sezione")) ?? "provvigioni";
   const filtro = params.get("filtro") ?? "";
+  const controlli = ["anomalie", "in_verifica", "verificate", "fatture", "assenti"].includes(filtro);
+  const [voce, setVoce] = useState<Movimento | null>(null);
   const ricerca = params.get("cerca") ?? "";
   const pag = Math.min(1000000, Math.max(0, parseInt(params.get("pag") ?? "") || 0));
   const [modal, setModal] = useState<ParametriRimessa | null>(null);
@@ -116,6 +119,14 @@ export default function EstrattiConto() {
   });
   const e = q.data;
   const t = somma(e?.soggetti ?? []);
+  const daVerificare = t.anomalie - t.verificate;
+  const filtri: [string, string, number][] = [
+    ["anomalie", "Da verificare", daVerificare],
+    ["in_verifica", "In verifica", t.in_verifica],
+    ["verificate", "Verificate", t.verificate],
+    ...(!prod ? [["fatture", "Voci con fattura", t.fatture] as [string, string, number]] : []),
+    ["assenti", "Senza provvigione", t.assenti],
+  ];
   async function documento(stampa: boolean) {
     if (esporta || !e) return;
     setEsporta(true);
@@ -142,9 +153,9 @@ export default function EstrattiConto() {
     }
   }
   const dettagli: Colonna<Movimento>[] = [
-    { titolo: "Data", cella: (r) => <Doppia su={data(r.giorno)} giu={filtro === "anomalie" ? sezioni[r.sezione] : null} /> },
+    { titolo: "Data", cella: (r) => <Doppia su={data(r.giorno)} giu={controlli ? sezioni[r.sezione] : null} /> },
     ...(!id ? [{ titolo: prod ? "Produttore" : "Compagnia", cella: (r: Movimento) => r.nome }] : []),
-    ...(sezione === "riversamenti" && filtro !== "anomalie"
+    ...(sezione === "riversamenti" && !controlli
       ? [
           {
             titolo: "Riferimento",
@@ -181,7 +192,17 @@ export default function EstrattiConto() {
       cella: (r) => (
         <Doppia
           su={
-            <StatoPill tono={r.avviso ? "problema" : r.saldata === false ? "attenzione" : r.saldata ? "ok" : "neutro"}>
+            <StatoPill
+              tono={
+                r.avviso && r.verifica !== "Verificata"
+                  ? "problema"
+                  : r.saldata === false
+                    ? "attenzione"
+                    : r.saldata
+                      ? "ok"
+                      : "neutro"
+              }
+            >
               {r.stato}
             </StatoPill>
           }
@@ -189,7 +210,18 @@ export default function EstrattiConto() {
             <>
               {r.sezione !== "riversamenti" && r.riferimento}
               {r.pagamento && r.sezione === "provvigioni" && "Pagamento " + data(r.pagamento)}
-              {r.avviso && <span className="block font-medium text-destructive">{r.avviso}</span>}
+              {r.avviso && <span className="block font-medium">{r.avviso}</span>}
+              {(r.avviso || r.revisione > 0) && (
+                <button className={link + " mt-1 block"} onClick={() => setVoce(r)}>
+                  {r.verifica === "Verificata"
+                    ? "Verificata · Storico"
+                    : r.verifica === "In verifica"
+                      ? "In verifica · Aggiorna"
+                      : r.avviso
+                        ? "Apri verifica"
+                        : "Storico verifiche"}
+                </button>
+              )}
             </>
           }
         />
@@ -200,7 +232,7 @@ export default function EstrattiConto() {
       numero: true,
       cella: (r) => <b className={(r.importo ?? 0) < 0 ? "text-destructive" : ""}>{euro(r.importo)}</b>,
     },
-    ...(sezione === "riversamenti" && filtro !== "anomalie"
+    ...(sezione === "riversamenti" && !controlli
       ? [
           {
             titolo: "Azioni",
@@ -263,7 +295,11 @@ export default function EstrattiConto() {
       <div className="mb-5 grid grid-cols-2 gap-3 rounded-xl border bg-card p-4 text-sm lg:grid-cols-4">
         <label className="col-span-2 grid gap-1">
           {prod ? "Produttore" : "Compagnia"}
-          <select className="h-10 min-w-0 rounded-lg border bg-card px-3" value={id} onChange={(ev) => scegli(ev.target.value)}>
+          <select
+            className="h-10 min-w-0 rounded-lg border bg-card px-3"
+            value={id}
+            onChange={(ev) => scegli(ev.target.value)}
+          >
             <option value="">{prod ? "Tutti i produttori" : "Tutte le compagnie"}</option>
             {opzioni?.map((x) => (
               <option key={x.id} value={x.id}>
@@ -313,7 +349,8 @@ export default function EstrattiConto() {
                 <div className="eyebrow">{k}</div>
                 <div
                   className={
-                    "mt-2 break-words text-lg font-bold tabular-nums lg:text-xl " + (i === (prod ? 3 : 4) ? "text-primary" : "")
+                    "mt-2 break-words text-lg font-bold tabular-nums lg:text-xl " +
+                    (i === (prod ? 3 : 4) ? "text-primary" : "")
                   }
                 >
                   {euro(f(t))}
@@ -325,17 +362,19 @@ export default function EstrattiConto() {
             {prod ? "Saldo finale = saldo iniziale + maturato − pagamenti del periodo." : avvisoStorico}
           </p>
           {t.senza_data > 0 && <p role="alert">Saldo non disponibile per i produttori con pagamenti privi di data.</p>}
-          {t.anomalie > 0 && (
+          {daVerificare > 0 && (
             <button
               className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-950"
               onClick={() => cambia({ filtro: "anomalie", cerca: "" })}
             >
               <AlertCircle size={16} />
-              Da verificare · {t.anomalie} voci{t.mancanti > 0 && ", di cui " + t.mancanti + " senza provvigione"}
+              Da verificare · {daVerificare}
+              {t.fatture > 0 && " · Con fattura da verificare " + t.fatture}
+              {t.assenti > 0 && " · Senza provvigione " + t.assenti}
               <ChevronRight size={16} />
             </button>
           )}
-          {!id && (
+          {!id && !controlli && (
             <div className="mb-6">
               <Elenco<Soggetto>
                 largo
@@ -352,7 +391,12 @@ export default function EstrattiConto() {
                       </button>
                     ),
                   },
-                  ...importi(prod).map(([k, f]) => ({ titolo: k, numero: true, ordina: f, cella: (s: Soggetto) => euro(f(s)) })),
+                  ...importi(prod).map(([k, f]) => ({
+                    titolo: k,
+                    numero: true,
+                    ordina: f,
+                    cella: (s: Soggetto) => euro(f(s)),
+                  })),
                   {
                     titolo: "Dettaglio",
                     cella: (s) => (
@@ -384,8 +428,12 @@ export default function EstrattiConto() {
             >
               {prod ? "Da pagare" : "Da ricevere"} · {t.aperte}
             </button>
-            <button className={tab(filtro === "anomalie")} onClick={() => cambia({ filtro: "anomalie", cerca: "" })}>
-              Da verificare · {t.anomalie}
+            <button
+              className={tab(controlli)}
+              aria-pressed={controlli}
+              onClick={() => cambia({ filtro: "anomalie", cerca: "" })}
+            >
+              Verifiche aperte · {daVerificare}
             </button>
             <form
               className="ml-auto flex min-w-0 items-center gap-2"
@@ -408,9 +456,23 @@ export default function EstrattiConto() {
               <Button variant="outline">Cerca</Button>
             </form>
           </div>
+          {controlli && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {filtri.map(([valore, titolo, numero]) => (
+                <button
+                  key={valore}
+                  className={tab(filtro === valore)}
+                  aria-pressed={filtro === valore}
+                  onClick={() => cambia({ filtro: valore, cerca: "" })}
+                >
+                  {titolo} · {numero}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="mb-2 text-xs text-muted-foreground">
-            {filtro === "anomalie"
-              ? "Le voci segnalate non modificano gli stati registrati. I valori assenti sono esclusi dai totali."
+            {controlli
+              ? "Da verificare include le voci in verifica. Le note sono interne. Gli importi mancanti restano esclusi dai totali."
               : sezione === "provvigioni"
                 ? competenza
                 : sezione === "pagamenti"
@@ -434,14 +496,18 @@ export default function EstrattiConto() {
               <span>
                 {pag + 1} / {Math.max(1, Math.ceil(e.totale / 40))} · {e.totale} voci
               </span>
-              <Button variant="outline" disabled={(pag + 1) * 40 >= e.totale} onClick={() => cambia({ pag: String(pag + 1) })}>
+              <Button
+                variant="outline"
+                disabled={(pag + 1) * 40 >= e.totale}
+                onClick={() => cambia({ pag: String(pag + 1) })}
+              >
                 Avanti
               </Button>
             </div>
           )}
           <p className="mt-4 text-xs text-muted-foreground">
-            Excel e PDF includono tutte le sezioni del periodo e dei soggetti selezionati. La ricerca filtra solo il dettaglio a
-            video.
+            Excel e PDF includono tutte le sezioni del periodo e dei soggetti selezionati. La ricerca filtra solo il
+            dettaglio a video.
           </p>
         </>
       )}
@@ -457,6 +523,7 @@ export default function EstrattiConto() {
           }}
         />
       )}
+      {voce && <VerificaEstratto r={voce} tipo={tipo} chiudi={() => setVoce(null)} />}
       {report && <StampaEstratto report={report} fine={fine} />}
     </>
   );

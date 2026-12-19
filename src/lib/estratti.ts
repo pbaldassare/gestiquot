@@ -12,11 +12,20 @@ export interface Soggetto {
   iniziale: number;
   pagamenti: number;
   anomalie: number;
+  in_verifica: number;
+  verificate: number;
+  assenti: number;
+  fatture: number;
   aperte: number;
   mancanti: number;
   senza_data: number;
 }
+export type Esito = "Da verificare" | "In verifica" | "Verificata";
 export interface Movimento {
+  verifica: Esito | null;
+  revisione: number;
+  dati: string | null;
+  cambiata: boolean;
   soggetto: string;
   chiave: string;
   giorno: string;
@@ -57,10 +66,17 @@ export const avvisoStorico =
 export const competenza =
   "Provvigioni per data di incasso della rata o, se assente, per decorrenza della rata. Gli stati sono quelli attuali.";
 export function periodo(dal: string, al: string) {
-  return dal && al ? data(dal) + " – " + data(al) : dal ? "Dal " + data(dal) : al ? "Fino al " + data(al) : "Tutto lo storico";
+  return dal && al
+    ? data(dal) + " – " + data(al)
+    : dal
+      ? "Dal " + data(dal)
+      : al
+        ? "Fino al " + data(al)
+        : "Tutto lo storico";
 }
 export const cent = (v: number) => Math.round(v * 100);
-export const saldo = (s: Soggetto) => (s.senza_data ? null : (cent(s.iniziale) + cent(s.maturato) - cent(s.pagamenti)) / 100);
+export const saldo = (s: Soggetto) =>
+  s.senza_data ? null : (cent(s.iniziale) + cent(s.maturato) - cent(s.pagamenti)) / 100;
 export const aperto = (s: Soggetto) => (cent(s.maturato) - cent(s.saldato)) / 100;
 export function somma(lista: Soggetto[]): Soggetto {
   const t: Soggetto = {
@@ -74,13 +90,27 @@ export function somma(lista: Soggetto[]): Soggetto {
     iniziale: 0,
     pagamenti: 0,
     anomalie: 0,
+    in_verifica: 0,
+    verificate: 0,
+    assenti: 0,
+    fatture: 0,
     aperte: 0,
     mancanti: 0,
     senza_data: 0,
   };
   for (const k of ["premi", "riversato", "maturato", "saldato", "iniziale", "pagamenti"] as const)
     t[k] = lista.reduce((acc, s) => acc + cent(s[k]), 0) / 100;
-  for (const k of ["anomalie", "aperte", "mancanti", "senza_data"] as const) t[k] = lista.reduce((acc, s) => acc + s[k], 0);
+  for (const k of [
+    "anomalie",
+    "in_verifica",
+    "verificate",
+    "assenti",
+    "fatture",
+    "aperte",
+    "mancanti",
+    "senza_data",
+  ] as const)
+    t[k] = lista.reduce((acc, s) => acc + (s[k] ?? 0), 0);
   return t;
 }
 export type Valore = string | number | null;
@@ -105,7 +135,9 @@ export function rapporto(e: Estratto, tipo: Tipo, agenzia: string, dal: string, 
     : [avvisoStorico, competenza];
   if (t.senza_data) note.push("Saldo non disponibile per i produttori con pagamenti privi di data.");
   if (t.anomalie)
-    note.push("Voci da verificare nel dettaglio · " + t.anomalie + ". Gli importi mancanti sono esclusi dai totali.");
+    note.push(
+      `Segnalazioni aperte · ${t.anomalie - t.verificate}. Verificate · ${t.verificate}. Gli importi mancanti sono esclusi dai totali.`,
+    );
   const riepilogo = (s: Soggetto): Valore[] =>
     prod
       ? [s.nome, s.senza_data ? null : s.iniziale, s.maturato, s.pagamenti, saldo(s), aperto(s)]
@@ -153,13 +185,17 @@ export function rapporto(e: Estratto, tipo: Tipo, agenzia: string, dal: string, 
               r.premio,
               r.stato,
               ...(prod && prov ? [percento(r.percentuale), r.pagamento ? data(r.pagamento) : null] : []),
-              [r.riferimento, r.avviso].filter(Boolean).join(" · "),
+              [r.riferimento, r.avviso, r.verifica].filter(Boolean).join(" · "),
               r.importo,
             ],
       );
     if (righe.length) {
       const totale = righe.reduce((v, r) => v + cent(Number(r[r.length - 1] ?? 0)), 0) / 100;
-      tabelle.push({ nome: sezioni[k], colonne, righe: [...righe, ["Totale", ...Array(colonne.length - 2).fill(null), totale]] });
+      tabelle.push({
+        nome: sezioni[k],
+        colonne,
+        righe: [...righe, ["Totale", ...Array(colonne.length - 2).fill(null), totale]],
+      });
     }
   }
   return { titolo, agenzia, periodo: periodo(dal, al), note, tabelle };

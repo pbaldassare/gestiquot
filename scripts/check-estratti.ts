@@ -36,3 +36,23 @@ assert.equal(dati[1].data[3][3], "=2+2");
 assert.equal(dati[1].data[1003][2], "00001000 / 1");
 assert.equal(dati[1].data[1004].at(-1), 10.01);
 console.log("Estratti conto: saldi, dati Excel, formule come testo, 1.001 righe e centesimi verificati.");
+
+const esempio = {
+  ...righe[0],
+  avviso: "Verificare fattura",
+  verifica: "Verificata" as const,
+  dati: "dati di controllo",
+  nota: "appunto interno",
+  revisione: 1,
+};
+const prova = rapporto(
+  { soggetti: [{ ...s, anomalie: 3, verificate: 1 }], righe: [esempio], totale: 1 },
+  "compagnie",
+  "Test",
+  "",
+  "",
+);
+assert.match(prova.note.join(" "), /aperte · 2. Verificate · 1/);
+assert.match(JSON.stringify(prova.tabelle), /Verificare fattura · Verificata/);
+assert.doesNotMatch(JSON.stringify(prova), /appunto interno|dati di controllo/);
+console.log("Verifiche negli estratti: esito incluso, note interne escluse.");
