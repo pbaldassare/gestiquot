@@ -49,11 +49,36 @@ export default function MovimentiBancari() {
     await aggiorna(qc);
     toast.success("Abbinamento annullato");
   }
-  const conti = useTabella<{ id: string; nome: string }>("conti_correnti", "id,nome", { colonna: "nome" }).data ?? [];
+  const elenco = useTabella<{ id: string; nome: string; attivo: boolean }>("conti_correnti", "id,nome,attivo", { colonna: "nome" });
+  if (elenco.isLoading) return <p role="status">Caricamento conti…</p>;
+  if (elenco.error) return <p role="alert">Impossibile caricare i conti. Ricarica la pagina.</p>;
+  const conti = elenco.data ?? [];
+  const disattivati = conti.filter(c => !c.attivo).map(c => c.id);
+  const mostraDisattivati = params.get("disattivati") === "1" || disattivati.includes(conto);
+  const visibili = mostraDisattivati ? conti : conti.filter(c => c.attivo);
 
   return (
     <>
       <PageHeader titolo="Movimenti bancari">
+        {disattivati.length > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={mostraDisattivati}
+              onChange={(e) => {
+                const p = new URLSearchParams(params);
+                p.delete("pagina");
+                if (e.target.checked) p.set("disattivati", "1");
+                else {
+                  p.delete("disattivati");
+                  if (disattivati.includes(conto)) p.delete("conto");
+                }
+                setParams(p, { replace: true });
+              }}
+            />
+            Includi conti disattivati
+          </label>
+        )}
         {conti.length > 1 && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Conto</span>
@@ -70,10 +95,10 @@ export default function MovimentiBancari() {
               }}
               className="h-10 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">Tutti i conti</option>
-              {conti.map(({ id, nome }) => (
+              <option value="">{disattivati.length && !mostraDisattivati ? "Conti attivi" : "Tutti i conti"}</option>
+              {visibili.map(({ id, nome, attivo }) => (
                 <option key={id} value={id}>
-                  {nome}
+                  {nome}{!attivo && " (disattivato)"}
                 </option>
               ))}
             </select>
@@ -99,6 +124,7 @@ export default function MovimentiBancari() {
           colonne: ["data_operazione", "", "ordinante", "", "importo"],
           filtri: Object.keys(statiMovimento).map((stato) => ({ stato })),
           base: conto ? { conto_id: conto } : undefined,
+          escludiConti: mostraDisattivati ? undefined : disattivati,
         }}
         chiave={(r) => r.id}
         testo={(r) => [r.ordinante, r.causale, r.cliente?.denominazione].join(" ")}

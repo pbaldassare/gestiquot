@@ -179,16 +179,20 @@ const contoVuoto: BozzaConto = {
 
 function ContiCorrenti() {
   const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const mostraDisattivati = params.get("disattivati") === "1";
   const [bozza, setBozza] = useState<BozzaConto | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
   const pag = useNumeroPagina();
   const q = useQuery({
-    queryKey: ["conti_correnti", pag.pagina],
+    queryKey: ["conti_correnti", pag.pagina, mostraDisattivati],
     queryFn: async () => {
-      const { data, error, count } = await supabase
+      let elenco = supabase
         .from("conti_correnti")
-        .select("*, movimenti_bancari(count)", { count: "exact" })
+        .select("*, movimenti_bancari(count)", { count: "exact" });
+      if (!mostraDisattivati) elenco = elenco.eq("attivo", true);
+      const { data, error, count } = await elenco
         .order("predefinito", { ascending: false })
         .order("nome")
         .order("id")
@@ -276,10 +280,23 @@ function ContiCorrenti() {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">
-          I conti su cui l'agenzia riceve i pagamenti. Ogni estratto conto importato va su uno di questi conti; il
-          predefinito è proposto per primo.
+          Il conto predefinito viene proposto quando carichi un estratto conto.
         </p>
-        <Button className="ml-auto h-10 px-5" onClick={() => apri()}>
+        <label className="ml-auto flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={mostraDisattivati}
+            onChange={(e) => {
+              const p = new URLSearchParams(params);
+              p.delete("pagina");
+              if (e.target.checked) p.set("disattivati", "1");
+              else p.delete("disattivati");
+              setParams(p, { replace: true });
+            }}
+          />
+          Mostra disattivati
+        </label>
+        <Button className="h-10 px-5" onClick={() => apri()}>
           <Plus /> Aggiungi conto
         </Button>
       </div>
@@ -289,7 +306,7 @@ function ContiCorrenti() {
         caricamento={q.isLoading}
         errore={q.error}
         chiave={(r) => r.id}
-        vuoto="Nessun conto corrente. Aggiungi il primo per poter abbinare i movimenti bancari."
+        vuoto={mostraDisattivati ? "Nessun conto corrente." : "Nessun conto attivo. Aggiungi un conto o riattivane uno disattivato."}
         colonne={[
           {
             titolo: "Conto",

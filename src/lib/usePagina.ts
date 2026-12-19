@@ -12,6 +12,7 @@ export interface Pagina {
   colonne: string[];
   filtri: Filtro[];
   base?: Filtro;
+  escludiConti?: string[];
   iniziale?: number;
   riepilogoPolizze?: boolean;
 }
@@ -29,16 +30,19 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
   const filtro = config?.filtri[stato - 1] ?? {};
   const nome = config?.tabella;
   const base = config?.base ?? {};
+  const esclusi = config?.escludiConti;
   function query(soloNumero: boolean, f: Filtro) {
     let q = supabase
       .from("elenco_" + nome)
       .select(soloNumero ? "id" : "*", { count: "exact", head: soloNumero })
       .match({ ...base, ...f });
+    // Conserva i movimenti storici privi di conto. Gli ID arrivano dall'elenco dei conti dell'agenzia.
+    if (esclusi?.length) q = q.or(`conto_id.is.null,conto_id.not.in.(${esclusi.join(",")})`);
     if (testo) q = q.ilike("ricerca", "%" + testo.replace(/[\\%_*]/g, " ") + "%");
     return q;
   }
   const numeri = useQuery({
-    queryKey: [nome, "conteggi", base, testo, config?.filtri],
+    queryKey: [nome, "conteggi", base, testo, config?.filtri, esclusi],
     enabled: !!config?.filtri.length && !config.riepilogoPolizze,
     queryFn: () =>
       Promise.all(
@@ -61,6 +65,7 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
       config?.ordine,
       config?.discendente,
       config?.riepilogoPolizze,
+      esclusi,
     ],
     enabled: !!config,
     queryFn: async () => {
