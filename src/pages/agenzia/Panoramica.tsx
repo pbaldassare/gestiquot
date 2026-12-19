@@ -171,10 +171,10 @@ export default function Panoramica() {
               titolo="In scadenza entro 30 giorni"
               valore={d.in_scadenza_30}
               sotto={`${d.in_scadenza_60} entro 60 giorni`}
-              a="/polizze?stato=1"
+              a="/scadenzario?giorni=30"
             />
             <Riquadro
-              titolo="Rate da incassare"
+              titolo="Rate da incassare" a="/insoluti?giorni=tutte"
               valore={euro(d.rate_da_incassare.importo)}
               sotto={
                 d.rate_in_ritardo.n

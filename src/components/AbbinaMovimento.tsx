@@ -80,12 +80,13 @@ export default function AbbinaMovimento({ movimento, onChiudi }: { movimento: Mo
   const differenza = movimento ? Math.round((Number(movimento.importo) - totale) * 100) / 100 : 0;
 
   async function conferma() {
+    if (differenza !== 0 || totale <= 0 || invio) return;
     setInvio(true);
     setErrore(null);
     const { error } = await supabase.rpc("abbina_movimento", { p_movimento: movimento!.id, p_cliente: cliente!.id, p_quietanze: [...scelte] });
     setInvio(false);
     if (error) return setErrore("Abbinamento non riuscito: una delle rate potrebbe essere già stata incassata. Riapri il pannello e riprova.");
-    await Promise.all(["movimenti_bancari", "rate-da-incassare", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    await Promise.all(["scadenze","movimenti_bancari", "rate-da-incassare", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
     toast.success(scelte.size === 1 ? "Rata incassata" : `${scelte.size} rate incassate`);
     onChiudi();
   }
@@ -168,7 +169,7 @@ export default function AbbinaMovimento({ movimento, onChiudi }: { movimento: Mo
                       Selezionato <span className="font-semibold tabular-nums">{euro(totale)}</span> su {euro(movimento.importo)}.
                       {scelte.size > 0 && differenza !== 0 && (
                         <span className="mt-1 block font-medium text-destructive">
-                          {differenza > 0 ? `Il movimento supera le rate di ${euro(differenza)}.` : `Mancano ${euro(-differenza)} per coprire le rate.`} Puoi confermare lo stesso: le rate scelte risultano incassate per intero.
+                          {differenza > 0 ? `Il movimento supera le rate di ${euro(differenza)}.` : `Mancano ${euro(-differenza)} per coprire le rate.`} Per confermare, gli importi devono coincidere.
                         </span>
                       )}
                     </p>
@@ -183,7 +184,7 @@ export default function AbbinaMovimento({ movimento, onChiudi }: { movimento: Mo
               </p>
             )}
             <div className="flex gap-3 pt-2">
-              <Button className="h-10 px-5" disabled={invio || !cliente || scelte.size === 0} onClick={conferma}>
+              <Button className="h-10 px-5" disabled={invio || !cliente || scelte.size === 0 || differenza !== 0 || totale <= 0} onClick={conferma}>
                 {invio && <Loader2 className="animate-spin" />}
                 Conferma l'incasso
               </Button>

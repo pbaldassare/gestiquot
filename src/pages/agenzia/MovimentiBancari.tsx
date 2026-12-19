@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link,useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -29,12 +29,8 @@ interface Riga {
 }
 
 export default function MovimentiBancari() {
-  const q = useTabella<Riga>(
-    "movimenti_bancari",
-    "id, data_operazione, data_valuta, importo, ordinante, causale, stato, cliente:clienti(id, denominazione), conto:conti_correnti(id, nome)",
-    { colonna: "data_operazione", crescente: false },
-  );
   const { profilo } = useAuth();
+  const [,setParams]=useSearchParams();
   const [conto, setConto] = useState("");
   const qc = useQueryClient();
   const [carica, setCarica] = useState(false);
@@ -44,15 +40,10 @@ export default function MovimentiBancari() {
     if (!window.confirm("Annullare l'abbinamento? Le rate collegate tornano «Da incassare».")) return;
     const { error } = await supabase.rpc("annulla_abbinamento", { p_movimento: r.id });
     if (error) return void toast.error("Annullamento non riuscito.");
-    await Promise.all(["movimenti_bancari", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    await Promise.all(["movimenti_bancari", "scadenze","rate-da-incassare", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
     toast.success("Abbinamento annullato");
   }
-  const conti = useMemo(() => {
-    const m = new Map<string, string>();
-    q.data?.forEach((r) => r.conto && m.set(r.conto.id, r.conto.nome));
-    return [...m].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [q.data]);
-  const righe = useMemo(() => (conto ? q.data?.filter((r) => r.conto?.id === conto) : q.data), [q.data, conto]);
+  const conti = useTabella<{id:string;nome:string}>("conti_correnti","id,nome",{colonna:"nome"}).data ?? [];
 
   return (
     <>
@@ -62,11 +53,11 @@ export default function MovimentiBancari() {
             <span className="text-muted-foreground">Conto</span>
             <select
               value={conto}
-              onChange={(e) => setConto(e.target.value)}
+              onChange={(e) => {setConto(e.target.value); setParams(p=>{p.delete("pagina");return p;});}}
               className="h-10 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Tutti i conti</option>
-              {conti.map(([id, nome]) => (
+              {conti.map(({id, nome}) => (
                 <option key={id} value={id}>
                   {nome}
                 </option>
@@ -83,10 +74,8 @@ export default function MovimentiBancari() {
           </Link>
         )}
       </PageHeader>
-      <Elenco
-        righe={righe}
-        caricamento={q.isLoading}
-        errore={q.error}
+      <Elenco<Riga>
+        remoto={{tabella:"movimenti_bancari",ordine:"data_operazione",discendente:true,colonne:["data_operazione","","ordinante","","importo"],filtri:Object.keys(statiMovimento).map(stato=>({stato})),base:conto ? {conto_id:conto} : undefined}}
         chiave={(r) => r.id}
         testo={(r) => [r.ordinante, r.causale, r.cliente?.denominazione].join(" ")}
         segnapostoCerca="Ordinante, causale…"

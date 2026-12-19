@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import DocumentiSinistro from "@/components/DocumentiSinistro";
 import { supabase } from "@/lib/supabase";
 import { data, euro } from "@/lib/formato";
 import { stato, statiPolizza, statiSinistro } from "@/lib/stati";
@@ -130,10 +130,7 @@ export default function SchedaSinistro() {
             </Sezione>
 
             <Sezione titolo="Documenti">
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <FileText aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.5} />
-                Il caricamento di foto, denunce e perizie arriverà con la gestione documenti.
-              </div>
+              <DocumentiSinistro id={s.id}/>
             </Sezione>
           </>
         }

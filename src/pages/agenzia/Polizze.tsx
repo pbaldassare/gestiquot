@@ -4,7 +4,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import Elenco, { Doppia } from "@/components/Elenco";
 import StatoPill from "@/components/StatoPill";
 import { data, euro, oggi } from "@/lib/formato";
-import { useTabella } from "@/lib/useTabella";
+
 
 interface Riga {
   id: string;
@@ -23,18 +23,11 @@ interface Riga {
 }
 
 export default function Polizze() {
-  const q = useTabella<Riga>(
-    "polizze",
-    "id, numero, targa, decorrenza, scadenza, premio_lordo, frazionamento, stato, tipo, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome), produttore:produttori(nome)",
-    { colonna: "scadenza" },
-  );
   return (
     <>
       <PageHeader titolo="Polizze" />
-      <Elenco
-        righe={q.data}
-        caricamento={q.isLoading}
-        errore={q.error}
+      <Elenco<Riga>
+        remoto={{tabella:"polizze", ordine:"scadenza", iniziale:2, colonne:["numero","cliente_nome","ramo_nome","scadenza","premio_lordo"],filtri:[{imminente:true},...Object.keys(statiPolizza).map(stato=>({stato}))]}}
         chiave={(r) => r.id}
         testo={(r) => [r.numero, r.targa, r.cliente?.denominazione, r.compagnia?.ragione_sociale, r.ramo?.nome].join(" ")}
         segnapostoCerca="Numero, targa, cliente…"

@@ -4,3 +4,5 @@ dist
 .env
 # screenshot di riferimento: contengono dati personali reali, solo in locale
 design/riferimenti/
+supabase/.temp/
+*.tsbuildinfo

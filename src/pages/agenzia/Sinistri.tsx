@@ -4,7 +4,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import Elenco, { Doppia } from "@/components/Elenco";
 import StatoPill from "@/components/StatoPill";
 import { data, euro } from "@/lib/formato";
-import { useTabella } from "@/lib/useTabella";
+
 
 interface Riga {
   id: string;
@@ -19,18 +19,11 @@ interface Riga {
 }
 
 export default function Sinistri() {
-  const q = useTabella<Riga>(
-    "sinistri",
-    "id, numero, tipo, stato, data_accadimento, data_denuncia, riserva, liquidato, polizza:polizze(id, numero, targa, cliente:clienti(id, denominazione))",
-    { colonna: "data_denuncia", crescente: false },
-  );
   return (
     <>
       <PageHeader titolo="Sinistri" />
-      <Elenco
-        righe={q.data}
-        caricamento={q.isLoading}
-        errore={q.error}
+      <Elenco<Riga>
+        remoto={{tabella:"sinistri",ordine:"data_denuncia",discendente:true,colonne:["numero","cliente_nome","data_accadimento","riserva","liquidato"],filtri:Object.keys(statiSinistro).map(stato=>({stato}))}}
         chiave={(r) => r.id}
         testo={(r) => [r.numero, r.tipo, r.polizza?.numero, r.polizza?.targa, r.polizza?.cliente?.denominazione].join(" ")}
         segnapostoCerca="Numero, targa, cliente…"

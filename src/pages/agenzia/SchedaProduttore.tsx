@@ -26,9 +26,18 @@ interface Polizza {
   cliente: { denominazione: string } | null;
   ramo: { nome: string } | null;
 }
-interface Provvigione {
-  importo_produttore: number;
-  stato_produttore: string;
+function Pagine({ pagina, set, totale }: { pagina: number; set: (p: number) => void; totale: number }) {
+  return totale <= 40 ? null : (
+    <div className="flex items-center justify-between p-3 text-sm">
+      <Button disabled={!pagina} onClick={() => set(pagina - 1)}>
+        Indietro
+      </Button>
+      {pagina + 1} / {Math.ceil(totale / 40)}
+      <Button disabled={(pagina + 1) * 40 >= totale} onClick={() => set(pagina + 1)}>
+        Avanti
+      </Button>
+    </div>
+  );
 }
 
 export default function SchedaProduttore() {
@@ -37,20 +46,29 @@ export default function SchedaProduttore() {
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
   const [modifica, setModifica] = useState(false);
 
+  const [pc, setPc] = useState(0);
+  const [pp, setPp] = useState(0);
   const q = useQuery({
-    queryKey: ["scheda-produttore", id],
+    queryKey: ["scheda-produttore", id, pc, pp],
     queryFn: async () => {
-      // shortcut: al massimo 1000 righe per elenco, bastano per un singolo produttore; oltre, sommare sul server
       const [p, c, pol, v] = await Promise.all([
         supabase.from("produttori").select("*").eq("id", id!).maybeSingle(),
-        supabase.from("clienti").select("id, denominazione, tipo, comune").eq("produttore_id", id!).order("denominazione"),
+        supabase
+          .from("clienti")
+          .select("id, denominazione, tipo, comune", { count: "exact" })
+          .eq("produttore_id", id!)
+          .order("denominazione")
+          .order("id")
+          .range(pc * 40, pc * 40 + 39),
         supabase
           .from("polizze")
-          .select("id, numero, scadenza, premio_lordo, cliente:clienti(denominazione), ramo:rami(nome)")
+          .select("id, numero, scadenza, premio_lordo, cliente:clienti(denominazione), ramo:rami(nome)", { count: "exact" })
           .eq("produttore_id", id!)
           .eq("stato", "attiva")
-          .order("scadenza"),
-        supabase.from("provvigioni_polizza").select("importo_produttore, stato_produttore").eq("produttore_id", id!),
+          .order("scadenza")
+          .order("id")
+          .range(pp * 40, pp * 40 + 39),
+        supabase.from("totali_produttori").select("premi,maturato,pagato").eq("id", id!).maybeSingle(),
       ]);
       const errore = p.error ?? c.error ?? pol.error ?? v.error;
       if (errore) throw errore;
@@ -58,16 +76,16 @@ export default function SchedaProduttore() {
         produttore: p.data as Produttore | null,
         clienti: (c.data ?? []) as Cliente[],
         polizze: (pol.data ?? []) as unknown as Polizza[],
-        provvigioni: (v.data ?? []) as Provvigione[],
+        nc: c.count ?? 0,
+        np: pol.count ?? 0,
+        tot: v.data,
       };
     },
   });
 
   const p = q.data?.produttore;
   if (!p) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Produttore non trovato" />;
-  const { clienti, polizze, provvigioni } = q.data!;
-  const somma = (l: Provvigione[]) => l.reduce((t, x) => t + Number(x.importo_produttore), 0);
-  const pagate = provvigioni.filter((x) => x.stato_produttore === "pagata");
+  const { clienti, polizze, nc, np, tot } = q.data!;
   const collegamento = "text-primary underline-offset-4 hover:underline";
 
   return (
@@ -91,7 +109,7 @@ export default function SchedaProduttore() {
       <Corpo
         principale={
           <>
-            <Sezione titolo="Polizze in vigore" conteggio={polizze.length} piatta>
+            <Sezione titolo="Polizze in vigore" conteggio={np} piatta>
               {polizze.length === 0 ? (
                 <Vuoto>Nessuna polizza in vigore.</Vuoto>
               ) : (
@@ -111,17 +129,24 @@ export default function SchedaProduttore() {
                   ))}
                 </ul>
               )}
+              <Pagine pagina={pp} set={setPp} totale={np} />
             </Sezione>
-            <Sezione titolo="Clienti" conteggio={clienti.length} piatta>
+            <Sezione titolo="Clienti" conteggio={nc} piatta>
               {clienti.length === 0 ? (
                 <Vuoto>Nessun cliente assegnato.</Vuoto>
               ) : (
                 <ul className="divide-y">
                   {clienti.map((x) => (
-                    <Riga key={x.id} a={`/clienti/${x.id}`} titolo={x.denominazione} dettaglio={[tipiCliente[x.tipo] ?? x.tipo, x.comune].filter(Boolean).join(" · ")} />
+                    <Riga
+                      key={x.id}
+                      a={`/clienti/${x.id}`}
+                      titolo={x.denominazione}
+                      dettaglio={[tipiCliente[x.tipo] ?? x.tipo, x.comune].filter(Boolean).join(" · ")}
+                    />
                   ))}
                 </ul>
               )}
+              <Pagine pagina={pc} set={setPc} totale={nc} />
             </Sezione>
           </>
         }
@@ -131,10 +156,13 @@ export default function SchedaProduttore() {
               <Dati
                 colonne={1}
                 voci={[
-                  { label: "Premi in vigore", valore: euro(polizze.reduce((t, x) => t + Number(x.premio_lordo), 0)) },
-                  { label: "Provvigioni maturate", valore: euro(somma(provvigioni)) },
-                  { label: "Già pagate", valore: euro(somma(pagate)) },
-                  { label: "Da pagare", valore: <span className="font-semibold">{euro(somma(provvigioni) - somma(pagate))}</span> },
+                  { label: "Premi in vigore", valore: euro(tot?.premi) },
+                  { label: "Provvigioni maturate", valore: euro(tot?.maturato) },
+                  { label: "Già pagate", valore: euro(tot?.pagato) },
+                  {
+                    label: "Da pagare",
+                    valore: <span className="font-semibold">{euro(tot ? tot.maturato - tot.pagato : null)}</span>,
+                  },
                 ]}
               />
             </Sezione>
@@ -154,9 +182,33 @@ export default function SchedaProduttore() {
                   { label: "Codice fiscale", valore: p.codice_fiscale, mono: true },
                   { label: "Partita IVA", valore: p.partita_iva, mono: true },
                   { label: "Iscrizione RUI", valore: p.numero_rui, mono: true },
-                  { label: "Telefono", valore: p.telefono ? <a className={collegamento} href={`tel:${p.telefono.replace(/\s/g, "")}`}>{p.telefono}</a> : "—" },
-                  { label: "Email", valore: p.email ? <a className={collegamento} href={`mailto:${p.email}`}>{p.email}</a> : "—" },
-                  { label: "Indirizzo", valore: [p.indirizzo, [p.cap, p.comune, p.provincia && `(${p.provincia})`].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "—" },
+                  {
+                    label: "Telefono",
+                    valore: p.telefono ? (
+                      <a className={collegamento} href={`tel:${p.telefono.replace(/\s/g, "")}`}>
+                        {p.telefono}
+                      </a>
+                    ) : (
+                      "—"
+                    ),
+                  },
+                  {
+                    label: "Email",
+                    valore: p.email ? (
+                      <a className={collegamento} href={`mailto:${p.email}`}>
+                        {p.email}
+                      </a>
+                    ) : (
+                      "—"
+                    ),
+                  },
+                  {
+                    label: "Indirizzo",
+                    valore:
+                      [p.indirizzo, [p.cap, p.comune, p.provincia && `(${p.provincia})`].filter(Boolean).join(" ")]
+                        .filter(Boolean)
+                        .join(", ") || "—",
+                  },
                   { label: "IBAN", valore: p.iban && formattaIban(p.iban), mono: true },
                   { label: "Collabora dal", valore: p.inizio_collaborazione ? data(p.inizio_collaborazione) : "—" },
                   ...(p.note ? [{ label: "Note", valore: p.note }] : []),

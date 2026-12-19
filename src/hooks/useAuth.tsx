@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -22,6 +23,7 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const cache = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [profilo, setProfilo] = useState<Profilo | null>(null);
   const [caricamento, setCaricamento] = useState(true);
@@ -56,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((evento, s) => {
       setSession(s);
       if (evento === "SIGNED_OUT") {
+        cache.clear();
         setProfilo(null);
         setCaricamento(false);
       } else if (evento === "SIGNED_IN" || evento === "USER_UPDATED") {

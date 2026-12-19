@@ -1,3 +1,4 @@
+import { usePagina, type Pagina } from "@/lib/usePagina";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Loader2, Search } from "lucide-react";
@@ -21,9 +22,10 @@ export interface Scheda<T> {
 }
 
 interface Props<T> {
-  righe: T[] | undefined;
-  caricamento: boolean;
-  errore: unknown;
+  remoto?: Pagina;
+  righe?: T[];
+  caricamento?: boolean;
+  errore?: unknown;
   colonne: Colonna<T>[];
   chiave: (r: T) => string;
   /** Testo su cui cercare; senza, niente casella di ricerca. */
@@ -42,27 +44,48 @@ interface Props<T> {
 }
 
 /** Elenco con ricerca, schede per stato e ordinamento. Su telefono ogni riga diventa un blocco impilato. */
-export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave, testo, segnapostoCerca, schede, tutti = "Tutte", schedaIniziale = 0, a, vuoto, largo }: Props<T>) {
+export default function Elenco<T>({
+  remoto,
+  righe,
+  caricamento,
+  errore,
+  colonne,
+  chiave,
+  testo,
+  segnapostoCerca,
+  schede,
+  tutti = "Tutte",
+  schedaIniziale = 0,
+  a,
+  vuoto,
+  largo,
+}: Props<T>) {
   const naviga = useNavigate();
   // Ricerca e scheda stanno nell'indirizzo: tornando da una scheda di dettaglio si ritrova l'elenco com'era.
   const [params, setParams] = useSearchParams();
   const imposta = (k: string, v: string) =>
-    setParams((p) => {
-      const n = new URLSearchParams(p);
-      if (v) n.set(k, v);
-      else n.delete(k);
-      return n;
-    }, { replace: true });
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.delete("pagina");
+        if (v) n.set(k, v);
+        else n.delete(k);
+        return n;
+      },
+      { replace: true },
+    );
   const [ord, setOrd] = useState<{ i: number; su: boolean } | null>(null);
 
+  const pag = usePagina<T>(remoto, ord);
   const tutte = schede ? [{ etichetta: tutti, filtro: () => true } as Scheda<T>, ...schede] : null;
   const cerca = testo ? (params.get("q") ?? "") : "";
   const stato = params.get("stato");
-  const scheda = tutte ? Math.min(stato == null ? schedaIniziale : Number(stato) || 0, tutte.length - 1) : 0;
+  const scheda = tutte ? (stato == null ? schedaIniziale : tutte[Number(stato)] ? Number(stato) : 0) : 0;
   const setCerca = (v: string) => imposta("q", v);
   const setScheda = (i: number) => imposta("stato", String(i));
 
   const visibili = useMemo(() => {
+    if (remoto) return pag.righe ?? [];
     let r = righe ?? [];
     if (tutte) r = r.filter(tutte[scheda]!.filtro);
     const q = normalizza(cerca.trim());
@@ -71,14 +94,20 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
     if (valore) {
       const verso = ord.su ? 1 : -1;
       r = [...r].sort((x, y) => {
-        const vx = valore(x), vy = valore(y);
+        const vx = valore(x),
+          vy = valore(y);
         if (vx == null || vy == null) return vx == null ? (vy == null ? 0 : 1) : -1; // vuoti in fondo
-        return verso * (typeof vx === "number" && typeof vy === "number" ? vx - vy : String(vx).localeCompare(String(vy), "it", { numeric: true }));
+        return (
+          verso *
+          (typeof vx === "number" && typeof vy === "number"
+            ? vx - vy
+            : String(vx).localeCompare(String(vy), "it", { numeric: true }))
+        );
       });
     }
     return r;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righe, cerca, scheda, ord]);
+  }, [righe, cerca, scheda, ord, remoto, pag.righe]);
 
   if (caricamento)
     return (
@@ -100,7 +129,7 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
           {tutte && (
             <div role="tablist" aria-label="Filtra per stato" className="flex flex-wrap gap-1.5">
               {tutte.map((s, i) => {
-                const n = (righe ?? []).filter(s.filtro).length;
+                const n = remoto ? (pag.numeri?.[i] ?? "…") : (righe ?? []).filter(s.filtro).length;
                 return (
                   <button
                     key={s.etichetta}
@@ -113,7 +142,14 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
                     )}
                   >
                     {s.etichetta}
-                    <span className={cn("tabular-nums text-[12px]", scheda === i ? "text-primary-foreground/80" : "text-muted-foreground")}>{n}</span>
+                    <span
+                      className={cn(
+                        "tabular-nums text-[12px]",
+                        scheda === i ? "text-primary-foreground/80" : "text-muted-foreground",
+                      )}
+                    >
+                      {n}
+                    </span>
                   </button>
                 );
               })}
@@ -123,13 +159,23 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
             <label className="relative ml-auto w-full sm:w-72">
               <span className="sr-only">Cerca</span>
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" placeholder={segnapostoCerca ?? "Cerca…"} value={cerca} onChange={(e) => setCerca(e.target.value)} className="pl-10" />
+              <Input
+                type="search"
+                placeholder={segnapostoCerca ?? "Cerca…"}
+                value={cerca}
+                onChange={(e) => setCerca(e.target.value)}
+                className="pl-10"
+              />
             </label>
           )}
         </div>
       )}
 
-      {visibili.length === 0 ? (
+      {remoto && pag.errore ? (
+        <p role="alert">Errore di caricamento. Riprova.</p>
+      ) : remoto && pag.attesa ? (
+        <p role="status">Caricamento…</p>
+      ) : visibili.length === 0 ? (
         <div className="rounded-xl border bg-card px-6 py-10 text-center">
           <p className="font-medium">{cerca ? "Nessun risultato" : vuoto}</p>
           {cerca && <p className="mt-1 text-sm text-muted-foreground">Prova con un'altra parola.</p>}
@@ -152,12 +198,18 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
                       {c.ordina ? (
                         <button
                           type="button"
-                          onClick={() => setOrd(attiva ? (ord.su ? { i, su: false } : null) : { i, su: true })}
+                          onClick={() => {
+                            if (remoto) pag.vai(1);
+                            setOrd(attiva ? (ord.su ? { i, su: false } : null) : { i, su: true });
+                          }}
                           title="Ordina"
                           className="group inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {c.titolo}
-                          <Freccia aria-hidden className={cn("h-3 w-3", attiva ? "text-primary" : "opacity-0 group-hover:opacity-50")} />
+                          <Freccia
+                            aria-hidden
+                            className={cn("h-3 w-3", attiva ? "text-primary" : "opacity-0 group-hover:opacity-50")}
+                          />
                         </button>
                       ) : (
                         c.titolo
@@ -175,12 +227,16 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
                   onClick={
                     a
                       ? (e) => {
-                          if ((e.target as HTMLElement).closest("a, button, input, select") || window.getSelection()?.toString()) return;
+                          if ((e.target as HTMLElement).closest("a, button, input, select") || window.getSelection()?.toString())
+                            return;
                           naviga(a(r));
                         }
                       : undefined
                   }
-                  className={cn("flex flex-wrap items-baseline gap-x-5 gap-y-1.5 px-4 py-3.5 md:table-row md:p-0 md:hover:bg-muted/40", a && "cursor-pointer")}
+                  className={cn(
+                    "flex flex-wrap items-baseline gap-x-5 gap-y-1.5 px-4 py-3.5 md:table-row md:p-0 md:hover:bg-muted/40",
+                    a && "cursor-pointer",
+                  )}
                 >
                   {colonne.map((c, i) => (
                     <td
@@ -202,9 +258,32 @@ export default function Elenco<T>({ righe, caricamento, errore, colonne, chiave,
           </table>
         </div>
       )}
-      {visibili.length > 0 && (
+      {remoto && (pag.pagine > 1 || pag.pagina > 1) && (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <button
+            className="rounded-lg border bg-card px-3 py-2 disabled:opacity-40"
+            disabled={pag.pagina === 1}
+            onClick={() => pag.vai(pag.pagina - 1)}
+          >
+            Indietro
+          </button>
+          <span>
+            {pag.pagina} / {pag.pagine} · {pag.totale} righe
+          </span>
+          <button
+            className="rounded-lg border bg-card px-3 py-2 disabled:opacity-40"
+            disabled={pag.pagina >= pag.pagine}
+            onClick={() => pag.vai(pag.pagina + 1)}
+          >
+            Avanti
+          </button>
+        </div>
+      )}
+      {(!remoto || pag.pagine === 1) && visibili.length > 0 && (
         <p className="text-[12px] text-muted-foreground">
-          {visibili.length === (righe?.length ?? 0) ? `${visibili.length} righe` : `${visibili.length} di ${righe?.length ?? 0} righe`}
+          {remoto || visibili.length === (righe?.length ?? 0)
+            ? `${visibili.length} righe`
+            : `${visibili.length} di ${righe?.length ?? 0} righe`}
         </p>
       )}
     </div>
