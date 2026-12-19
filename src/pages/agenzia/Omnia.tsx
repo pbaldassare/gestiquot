@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePresenzaDemo } from "@/hooks/usePresenzaDemo";
 import { CalendarDays, ClipboardCheck, History, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
@@ -15,6 +16,7 @@ import { useTabella } from "@/lib/useTabella";
 import { data, euro } from "@/lib/formato";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import TitoliOmnia from "./TitoliOmnia";
 
 const stati = {
   incompleta: ["Dati mancanti", "attenzione"],
@@ -155,10 +157,10 @@ function Controllo({ r, chiudi }: { r: Riga; chiudi: () => void }) {
             </Link>
           </div>
           <p>
-            {data(r.decorrenza)} – {data(r.scadenza)} · {r.frazionamento}
+            {data(r.decorrenza)} – {data(r.scadenza)} · {r.frazionamento ?? "Frazionamento da verificare"}
           </p>
           <p>
-            Premio in essere {euro(r.premio_lordo)} · {r.produttore || "Diretto agenzia"}
+            Premio in essere {euro(r.premio_lordo)} · {r.produttore || "Produttore non indicato"}
           </p>
           {r.creato_il && <p className="text-xs text-muted-foreground">Ultima verifica del {quando(r.creato_il)}</p>}
           {r.anomalia && <p className="break-words text-destructive">{r.anomalia}</p>}
@@ -259,7 +261,8 @@ export default function Omnia() {
   const compagnie = useTabella<{ id: string; ragione_sociale: string }>("compagnie", "id,ragione_sociale", {
     colonna: "ragione_sociale",
   });
-  const demo = params.get("archivio") === "demo";
+  const presenzaDemo = usePresenzaDemo();
+  const demo = !!presenzaDemo.data && params.get("archivio") === "demo";
   const storico = params.get("vista") === "storico";
   const mese = params.get("mese") ?? "";
   const compagnia = params.get("compagnia") ?? "";
@@ -282,9 +285,13 @@ export default function Omnia() {
   };
   const elencoStati = Object.keys(stati) as (keyof typeof stati)[];
   const cerca = "Polizza, cliente, targa o chiave";
+  if (params.get("vista") === "titoli") return <TitoliOmnia agenzia={base.agenzia_id} />;
   return (
     <>
       <PageHeader titolo="Integrazione Omnia" sottotitolo={profilo?.agenzia?.nome}>
+        <Button asChild>
+          <Link to="/omnia?vista=titoli">Titoli importati</Link>
+        </Button>
         <Button variant="outline" asChild>
           <Link to="/scadenzario">
             <CalendarDays />
@@ -303,7 +310,7 @@ export default function Omnia() {
               </p>
             </div>
           </div>
-          <div className="inline-flex rounded-lg bg-muted p-1" role="group" aria-label="Archivio">
+          {presenzaDemo.data && <div className="inline-flex rounded-lg bg-muted p-1" role="group" aria-label="Archivio">
             {["Portafoglio reale", "Prove demo"].map((testo, i) => (
               <button
                 key={testo}
@@ -318,7 +325,7 @@ export default function Omnia() {
                 {testo}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
         <div className="grid items-end gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
           <Campo id="mese" label="Mese di scadenza">
@@ -433,7 +440,7 @@ export default function Omnia() {
           segnapostoCerca={cerca}
           schede={elencoStati.map((k) => ({ etichetta: stati[k][0], filtro: (r) => r.stato === k }))}
           vuoto={
-            demo || mese || compagnia || params.has("stato")
+            !presenzaDemo.data || demo || mese || compagnia || params.has("stato")
               ? "Nessuna scadenza per questi filtri."
               : "Nessuna scadenza reale. Seleziona Prove demo per usare le polizze dimostrative."
           }

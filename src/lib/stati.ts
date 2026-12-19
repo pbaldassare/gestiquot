@@ -7,6 +7,7 @@ export const statiPolizza: Mappa = {
   scaduta: { label: "Scaduta", tono: "neutro" },
   annullata: { label: "Annullata", tono: "problema" },
   sostituita: { label: "Sostituita", tono: "neutro" },
+  da_verificare: { label: "Da verificare", tono: "attenzione" },
 };
 
 export const statiSinistro: Mappa = {
@@ -31,6 +32,6 @@ export const statiMovimento: Mappa = {
   contabilizzato: { label: "Contabilizzato", tono: "neutro" },
 };
 
-export const tipiCliente: Record<string, string> = { privato: "Privato", azienda: "Azienda", ente: "Ente" };
+export const tipiCliente: Record<string, string> = { privato: "Privato", azienda: "Azienda", ente: "Ente", da_verificare: "Da verificare" };
 
 export const stato = (m: Mappa, k: string) => m[k] ?? { label: k, tono: "neutro" as Tono };

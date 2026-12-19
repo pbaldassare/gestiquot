@@ -14,12 +14,13 @@ interface Polizza {
   numero: string;
   targa: string | null;
   stato: string;
-  tipo: string;
+  tipo: string | null;
   decorrenza: string;
   scadenza: string;
   premio_lordo: number;
-  premio_netto: number;
-  frazionamento: string;
+  premio_netto: number | null;
+  premio_imponibile_omnia: number | null;
+  frazionamento: string | null;
   note: string | null;
   rinnova_id: string | null;
   sostituisce_id: string | null;
@@ -41,9 +42,10 @@ interface Collegata {
 interface Quietanza {
   acconto: number;
   id: string;
-  numero_rata: number;
+  numero_rata: number | null;
   dal: string;
-  al: string;
+  al: string | null;
+  mese_incasso_omnia: string | null;
   premio_lordo: number;
   stato: string;
   data_incasso: string | null;
@@ -108,11 +110,12 @@ export default function SchedaPolizza() {
         supabase
           .from("quietanze")
           .select(
-            "id, numero_rata, dal, al, premio_lordo, acconto, stato, data_incasso, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
+            "id, numero_rata, dal, al, premio_lordo, acconto, stato, data_incasso, mese_incasso_omnia, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
             { count: "exact" },
           )
           .eq("polizza_id", pol.id)
           .order("numero_rata")
+          .order("dal")
           .order("id")
           .range(...intervallo(rate.pagina)),
         supabase
@@ -189,7 +192,7 @@ export default function SchedaPolizza() {
           <>
             <StatoPill tono={s.tono}>{s.label}</StatoPill>
             <StatoPill tono={p.tipo === "rinnovo" ? "info" : "neutro"}>
-              {p.tipo === "rinnovo" ? "Rinnovo" : "Nuova"}
+              {p.tipo === "rinnovo" ? "Rinnovo" : p.tipo === "nuova" ? "Nuova" : "Tipo da verificare"}
             </StatoPill>
           </>
         }
@@ -219,14 +222,15 @@ export default function SchedaPolizza() {
                       "—"
                     ),
                   },
-                  { label: "Produttore", valore: p.produttore?.nome ?? "Diretto agenzia" },
+                  { label: "Produttore", valore: p.produttore?.nome ?? (p.external_id?.startsWith("OMNIA:") ? "Non indicato" : "Diretto agenzia") },
                   { label: "Compagnia", valore: p.compagnia?.ragione_sociale },
                   { label: "Ramo", valore: p.ramo ? `${p.ramo.nome} (${p.ramo.codice})` : "—" },
                   { label: "Decorrenza", valore: data(p.decorrenza) },
                   { label: "Scadenza", valore: data(p.scadenza) },
                   { label: "Premio lordo", valore: euro(p.premio_lordo) },
                   { label: "Premio netto", valore: euro(p.premio_netto) },
-                  { label: "Frazionamento", valore: <span className="capitalize">{p.frazionamento}</span> },
+                  ...(p.premio_imponibile_omnia != null ? [{ label: "Imponibile annuo Omnia", valore: euro(p.premio_imponibile_omnia) }] : []),
+                  { label: "Frazionamento", valore: <span className="capitalize">{p.frazionamento ?? "—"}</span> },
                   ...(p.targa ? [{ label: "Targa", valore: p.targa, mono: true }] : []),
                   ...(p.note ? [{ label: "Note", valore: p.note }] : []),
                 ]}
@@ -244,10 +248,11 @@ export default function SchedaPolizza() {
                     return (
                       <Riga
                         key={x.id}
-                        titolo={`Rata ${x.numero_rata}`}
+                        titolo={x.numero_rata == null ? "Titolo Omnia" : `Rata ${x.numero_rata}`}
                         dettaglio={
                           <>
-                            {data(x.dal)} – {data(x.al)}
+                            {x.al ? data(x.dal) + " – " + data(x.al) : "Effetto " + data(x.dal)}
+                            {!x.data_incasso && x.mese_incasso_omnia && " · incasso Omnia " + data(x.mese_incasso_omnia).slice(3)}
                             {x.acconto > 0 &&
                               " · acconto " + euro(x.acconto) + " · residuo " + euro(x.premio_lordo - x.acconto)}
                             {x.data_incasso && ` · incassata il ${data(x.data_incasso)}`}
@@ -368,11 +373,11 @@ export default function SchedaPolizza() {
                     {
                       label:
                         totali.percentuale != null ? `Al produttore (${percento(totali.percentuale)})` : "Al produttore",
-                      valore: p.produttore ? euro(totali.produttore) : "Nessuno: polizza diretta",
+                      valore: p.produttore ? euro(totali.produttore) : p.external_id?.startsWith("OMNIA:") ? "Da verificare" : "Polizza diretta",
                     },
                     {
                       label: "Già pagate al produttore",
-                      valore: euro(totali.pagato),
+                      valore: !p.produttore && p.external_id?.startsWith("OMNIA:") ? "—" : euro(totali.pagato),
                     },
                   ]}
                 />
@@ -380,7 +385,7 @@ export default function SchedaPolizza() {
             )}
             <Sezione titolo="Storia dei rinnovi" piatta>
               {!precedente && !successiva ? (
-                <Vuoto>Prima annualità, nessun rinnovo ancora.</Vuoto>
+                <Vuoto>Nessun rinnovo collegato.</Vuoto>
               ) : (
                 <ul className="divide-y">
                   {precedente && (

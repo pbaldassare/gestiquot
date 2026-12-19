@@ -29,11 +29,12 @@ export interface Movimento {
   soggetto: string;
   chiave: string;
   giorno: string;
+  mese_omnia?: string | null;
   nome: string;
   sezione: Sezione;
   polizza_id: string | null;
   numero: string;
-  numero_rata: number;
+  numero_rata: number | null;
   cliente: string;
   ramo: string;
   controparte: string;
@@ -64,7 +65,8 @@ export const sezioni: Record<Sezione, string> = {
 export const avvisoStorico =
   "Storico da verificare. I riversamenti comprendono solo le operazioni registrate. I premi e le provvigioni sono esposti separatamente.";
 export const competenza =
-  "Provvigioni per data di incasso della rata o, se assente, per decorrenza della rata. Gli stati sono quelli attuali.";
+  "Provvigioni per data di incasso o, se assente, per decorrenza. I titoli Omnia con il solo mese di incasso entrano nei periodi che coprono il mese intero o il mese in corso fino a oggi. Le provvigioni Omnia sugli insoluti restano escluse fino all’incasso.";
+export const dataMovimento = (r: Movimento) => r.mese_omnia ? data(r.mese_omnia).slice(3) : data(r.giorno);
 export function periodo(dal: string, al: string) {
   return dal && al
     ? data(dal) + " – " + data(al)
@@ -176,9 +178,9 @@ export function rapporto(e: Estratto, tipo: Tipo, agenzia: string, dal: string, 
         rim
           ? [data(r.giorno), r.nome, r.riferimento, r.stato, r.operatore, r.nota, r.importo]
           : [
-              data(r.giorno),
+              dataMovimento(r),
               r.nome,
-              r.numero + " / " + r.numero_rata,
+              r.numero + " / " + (r.numero_rata ?? "Titolo Omnia"),
               r.cliente,
               r.ramo,
               r.controparte,

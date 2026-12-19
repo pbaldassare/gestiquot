@@ -55,4 +55,10 @@ const prova = rapporto(
 assert.match(prova.note.join(" "), /aperte · 2. Verificate · 1/);
 assert.match(JSON.stringify(prova.tabelle), /Verificare fattura · Verificata/);
 assert.doesNotMatch(JSON.stringify(prova), /appunto interno|dati di controllo/);
+const mese = rapporto(
+  { soggetti: [s], righe: [{ ...esempio, numero_rata: null, giorno: "2026-03-01", mese_omnia: "2026-03-01" }], totale: 1 },
+  "compagnie", "Test", "", "",
+);
+assert.equal(mese.tabelle[1].righe[0][0], "03/2026");
+assert.match(String(mese.tabelle[1].righe[0][2]), /Titolo Omnia/);
 console.log("Verifiche negli estratti: esito incluso, note interne escluse.");

@@ -180,7 +180,7 @@ export default function SchedaCliente() {
             {(c.codice_fiscale || c.partita_iva) && (
               <span className="font-mono text-[13px]">{c.codice_fiscale ?? c.partita_iva}</span>
             )}
-            <span>Produttore: {c.produttore?.nome ?? "diretto agenzia"}</span>
+            <span>Produttore · {c.produttore?.nome ?? "non assegnato"}</span>
           </>
         }
       />

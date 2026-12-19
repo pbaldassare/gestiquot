@@ -196,7 +196,7 @@ export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
         {elenco("compagnia", "Compagnia", catalogo.compagnia, "Tutte")}
         {elenco("ramo", "Ramo", catalogo.ramo, "Tutti")}
         {profilo?.ruolo !== "produttore" &&
-          elenco("produttore", "Produttore", [{ id: "diretto", nome: "Diretto agenzia" }, ...catalogo.produttore], "Tutti")}
+          elenco("produttore", "Produttore", [{ id: "diretto", nome: "Senza produttore assegnato" }, ...catalogo.produttore], "Tutti")}
         {elenco(
           "tipo",
           "Tipo polizza",

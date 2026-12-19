@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
-import { data, euro } from "@/lib/formato";
-import { sezioni, type Esito, type Movimento, type Tipo } from "@/lib/estratti";
+import { euro } from "@/lib/formato";
+import { dataMovimento, sezioni, type Esito, type Movimento, type Tipo } from "@/lib/estratti";
 
 const quando = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" });
 type Props = { r: Movimento; tipo: Tipo; chiudi: () => void };
@@ -39,7 +39,7 @@ export default function VerificaEstratto({ r, tipo, chiudi }: Props) {
     if (
       !valido ||
       !window.confirm(
-        `Registrare «${esito}» per la polizza ${r.numero}, rata ${r.numero_rata}? La nota resterà nello storico interno.`,
+        `Registrare «${esito}» per la polizza ${r.numero}, ${r.numero_rata == null ? "titolo Omnia" : "rata " + r.numero_rata}? La nota resterà nello storico interno.`,
       )
     )
       return;
@@ -81,7 +81,7 @@ export default function VerificaEstratto({ r, tipo, chiudi }: Props) {
         <div className="my-4 grid gap-1 rounded-xl border bg-card p-4 text-sm">
           <b>{r.nome}</b>
           <span>
-            Polizza {r.numero} · Rata {r.numero_rata} · {data(r.giorno)}
+            Polizza {r.numero} · {r.numero_rata == null ? "Titolo Omnia" : "Rata " + r.numero_rata} · {dataMovimento(r)}
           </span>
           <span>{r.cliente}</span>
           <span>

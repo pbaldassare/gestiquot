@@ -21,7 +21,7 @@ export interface MovimentoDaAbbinare {
 interface Rata {
   suggerita: boolean;
   id: string;
-  numero_rata: number;
+  numero_rata: number | null;
   dal: string;
   premio_lordo: number;
   acconto: number;
@@ -300,7 +300,7 @@ export default function AbbinaMovimento({
                               }}
                             />
                             <span className="min-w-0 flex-1">
-                              <span className="font-mono text-[13px]">{r.polizza.numero}</span> · rata {r.numero_rata}
+                              <span className="font-mono text-[13px]">{r.polizza.numero}</span> · {r.numero_rata == null ? "Titolo Omnia" : "rata " + r.numero_rata}
                               <span className="block text-[13px] text-muted-foreground">dal {data(r.dal)}</span>
                             </span>
                             <span className="font-medium tabular-nums">{euro(residuo(r) / 100)}</span>
@@ -327,7 +327,7 @@ export default function AbbinaMovimento({
                         <summary className="cursor-pointer font-medium">Rate selezionate · {selezionate.length}</summary>
                         {selezionate.map((r) => (
                           <div key={r.id}>
-                            {r.polizza.numero} · rata {r.numero_rata} · {inserito(r)} €
+                            {r.polizza.numero} · {r.numero_rata == null ? "Titolo Omnia" : "rata " + r.numero_rata} · {inserito(r)} €
                           </div>
                         ))}
                       </details>

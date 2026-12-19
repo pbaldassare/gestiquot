@@ -116,7 +116,7 @@ export default function Polizze() {
                   su={
                     r.cliente ? <Collegamento a={`/clienti/${r.cliente.id}`}>{r.cliente.denominazione}</Collegamento> : "—"
                   }
-                  giu={r.produttore?.nome ?? "Diretto agenzia"}
+                  giu={r.produttore?.nome ?? (r.tipo == null ? "Produttore non indicato" : "Diretto agenzia")}
                 />
               ),
             },

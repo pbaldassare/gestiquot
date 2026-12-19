@@ -39,7 +39,7 @@ export default function Clienti() {
           { titolo: "CF / P.IVA", cella: (r) => <span className="font-mono text-[13px]">{r.codice_fiscale ?? r.partita_iva ?? "—"}</span> },
           { titolo: "Contatti", cella: (r) => <Doppia su={r.telefono ?? "—"} giu={r.email} /> },
           { titolo: "Comune", ordina: (r) => r.comune, cella: (r) => (r.comune ? (r.provincia ? `${r.comune} (${r.provincia})` : r.comune) : "—") },
-          { titolo: "Produttore", ordina: (r) => r.produttore?.nome, cella: (r) => r.produttore?.nome ?? <span className="text-muted-foreground">Diretto agenzia</span> },
+          { titolo: "Produttore", ordina: (r) => r.produttore?.nome, cella: (r) => r.produttore?.nome ?? <span className="text-muted-foreground">Non assegnato</span> },
           { titolo: "Polizze", numero: true, ordina: (r) => r.numero_polizze, cella: (r) => r.numero_polizze },
           { titolo: "Classe", cella: (r) => (r.classe ? <ClassePill nome={r.classe.nome} colore={r.classe.colore} /> : "—") },
         ]}

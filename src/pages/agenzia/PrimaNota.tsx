@@ -31,7 +31,7 @@ type Riga = {
   dettagli: {
     id: string;
     polizza: string;
-    numero: number;
+    numero: number | null;
     scadenza: string;
     quota: number;
     residuo: number;
@@ -120,7 +120,7 @@ function Documento({ id, chiudi }: { id: string; chiudi: () => void }) {
               <div key={x.id} className="mb-4 break-inside-avoid text-sm">
                 <div className="flex justify-between gap-3">
                   <strong>
-                    Polizza {x.polizza} · rata {x.numero}
+                    Polizza {x.polizza} · {x.numero == null ? "Titolo Omnia" : "rata " + x.numero}
                   </strong>
                   <b>{euro(r.tipo === "Storno" ? -x.quota : x.quota)}</b>
                 </div>
@@ -530,7 +530,7 @@ export default function PrimaNota() {
                 cella: (r) => (
                   <Doppia
                     su={r.cliente || r.causale}
-                    giu={[r.cliente && r.causale, r.dettagli.map((x) => x.polizza + " · R" + x.numero).join(", ")]
+                    giu={[r.cliente && r.causale, r.dettagli.map((x) => x.polizza + (x.numero == null ? " · Omnia" : " · R" + x.numero)).join(", ")]
                       .filter(Boolean)
                       .join(" · ")}
                   />

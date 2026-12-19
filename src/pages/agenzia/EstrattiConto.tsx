@@ -15,6 +15,7 @@ import {
   aperto,
   avvisoStorico,
   competenza,
+  dataMovimento,
   periodo,
   rapporto,
   sezioni,
@@ -163,7 +164,7 @@ export default function EstrattiConto() {
     }
   }
   const dettagli: Colonna<Movimento>[] = [
-    { titolo: "Data", cella: (r) => <Doppia su={data(r.giorno)} giu={controlli ? sezioni[r.sezione] : null} /> },
+    { titolo: "Data", cella: (r) => <Doppia su={dataMovimento(r)} giu={controlli ? sezioni[r.sezione] : null} /> },
     ...(!id ? [{ titolo: prod ? "Produttore" : "Compagnia", cella: (r: Movimento) => r.nome }] : []),
     ...(sezione === "riversamenti" && !controlli
       ? [
@@ -181,7 +182,7 @@ export default function EstrattiConto() {
               <Doppia
                 su={
                   <Link className={link} to={"/polizze/" + r.polizza_id}>
-                    {r.numero} · {r.numero_rata}
+                    {r.numero} · {r.numero_rata ?? "Titolo Omnia"}
                   </Link>
                 }
                 giu={r.ramo}
@@ -489,7 +490,7 @@ export default function EstrattiConto() {
                 : sezione === "pagamenti"
                   ? "Pagamenti ordinati per data di liquidazione, anche se maturati prima del periodo."
                   : sezione === "premi"
-                    ? "Acconti, saldi e storni per data di prima nota. Per lo storico si usa la data di incasso."
+                    ? "Acconti, saldi e storni per data di prima nota. Per lo storico si usa la data di incasso o il solo mese Omnia, se il periodo lo copre fino a fine mese o a oggi."
                     : "Bonifici già effettuati e relative rettifiche, ordinati per data."}
           </p>
           <Elenco<Movimento>

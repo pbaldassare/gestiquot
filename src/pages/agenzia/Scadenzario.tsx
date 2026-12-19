@@ -107,7 +107,7 @@ function Dettaglio({ r, utenti, chiudi }: { r: Riga; utenti: Opzione[]; chiudi: 
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetTitle>{r.cliente.denominazione}</SheetTitle>
         <SheetDescription>
-          Polizza {r.numero} · {r.quietanza_id ? "Rata " + r.numero_rata : "Rinnovo"} · {data(r.termine)} · {euro(r.importo)}
+          Polizza {r.numero} · {r.quietanza_id ? r.numero_rata == null ? "Titolo Omnia" : "Rata " + r.numero_rata : "Rinnovo"} · {data(r.termine)} · {euro(r.importo)}
         </SheetDescription>
         <div className="my-5 flex flex-wrap gap-4 text-sm">
           {r.cliente.telefono && (
@@ -376,7 +376,7 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
         {filtro("ramo", "Tutti i rami", rami.data ?? [])}
         {staff &&
           filtro("produttore", "Tutti i produttori", [
-            { id: "diretto", nome: "Diretto agenzia" },
+            { id: "diretto", nome: "Senza produttore assegnato" },
             ...(produttori.data ?? []),
           ])}
         {staff &&
@@ -434,7 +434,7 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
                 su={
                   r.cliente.id ? <Collegamento a={"/clienti/" + r.cliente.id}>{r.cliente.denominazione}</Collegamento> : "—"
                 }
-                giu={r.produttore.nome ?? "Diretto agenzia"}
+                giu={r.produttore.nome ?? "Produttore non indicato"}
               />
             ),
           },
@@ -443,7 +443,7 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
             cella: (r) => (
               <Doppia
                 su={<Collegamento a={"/polizze/" + r.polizza_id}>{r.numero}</Collegamento>}
-                giu={[rate && "Rata " + r.numero_rata, r.targa, r.ramo.nome].filter(Boolean).join(" · ")}
+                giu={[rate && (r.numero_rata == null ? "Titolo Omnia" : "Rata " + r.numero_rata), r.targa, r.ramo.nome].filter(Boolean).join(" · ")}
               />
             ),
           },
