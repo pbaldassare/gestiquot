@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Sparkles, ArrowRight, RotateCcw } from "lucide-react";
+import { Sparkles, ArrowRight, RotateCcw, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useTabella } from "@/lib/useTabella";
 import { useAuth } from "@/hooks/useAuth";
 import { giornoRoma } from "@/lib/cassa";
@@ -18,6 +18,15 @@ const esempi = [
 export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
   const { profilo } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [aperto, setAperto] = useState(false);
+  const attivi = [
+    filtri.dal || filtri.al,
+    filtri.compagnia,
+    filtri.ramo,
+    filtri.produttore,
+    filtri.tipo,
+    filtri.min || filtri.max,
+  ].filter(Boolean).length;
   const [domanda, setDomanda] = useState("");
   const [errore, setErrore] = useState("");
   const co = useTabella<{ id: string; ragione_sociale: string }>("compagnie", "id,ragione_sociale", {
@@ -118,7 +127,49 @@ export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
         )}
         {manca && <p role="alert">Anagrafiche non disponibili. Ricarica la pagina per cercare per nome.</p>}
       </div>
-      <div className="grid grid-cols-2 items-end gap-3 p-4 text-xs font-medium md:grid-cols-3 xl:grid-cols-5">
+      <div className="flex items-center gap-2 pr-3">
+        <button
+          type="button"
+          aria-expanded={aperto}
+          aria-controls="filtri-polizze"
+          onClick={() => setAperto((v) => !v)}
+          className="flex min-h-12 flex-1 items-center gap-2 px-4 text-sm font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <SlidersHorizontal aria-hidden className="size-4 text-primary" />
+          Filtri
+          {attivi > 0 && (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+              {attivi} <span className="max-sm:sr-only">{attivi === 1 ? "attivo" : "attivi"}</span>
+            </span>
+          )}
+          <ChevronDown
+            aria-hidden
+            className={`ml-auto size-4 transition-transform motion-reduce:transition-none ${aperto ? "rotate-180" : ""}`}
+          />
+        </button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="max-sm:px-1"
+          onClick={() => {
+            setParams({ stato: "0" });
+            setErrore("");
+            setDomanda("");
+          }}
+        >
+          <RotateCcw aria-hidden />
+          Azzera filtri
+        </Button>
+      </div>
+      <div
+        id="filtri-polizze"
+        className={
+          aperto
+            ? "grid grid-cols-2 items-end gap-3 border-t p-4 text-xs font-medium md:grid-cols-3 xl:grid-cols-5"
+            : "hidden"
+        }
+      >
         <label className="grid min-w-0 gap-1">
           Tipo data
           <select className={stile} value={filtri.data || "inserimento"} onChange={(e) => cambia("data", e.target.value)}>
@@ -169,17 +220,6 @@ export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
             />
           </label>
         ))}
-        <Button
-          variant="outline"
-          onClick={() => {
-            setParams({ stato: "0" });
-            setErrore("");
-            setDomanda("");
-          }}
-        >
-          <RotateCcw />
-          Azzera filtri
-        </Button>
       </div>
     </section>
   );
