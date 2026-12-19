@@ -2,6 +2,8 @@ import { Outlet } from "react-router-dom";
 import { Loader2, LogOut, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { iniziali, nomeRuolo } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,6 +17,16 @@ export default function AppShell() {
   const [uscendo, setUscendo] = useState(false);
   const [estesa, setEstesa] = useState(() => localStorage.getItem("gq-menu-esteso") === "1"); // desktop: icone ↔ icone + etichette, ricordato
   const [mobile, setMobile] = useState(false); // telefono: menu a scomparsa
+  const demo = useQuery({
+    queryKey: ["presenza-demo", profilo?.agenzia_id, profilo?.id],
+    enabled: !!profilo?.agenzia_id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("polizze").select("id")
+        .eq("agenzia_id", profilo!.agenzia_id!).ilike("external_id", "DEMO-%").limit(1);
+      if (error) throw error;
+      return data.length > 0;
+    },
+  });
   if (!profilo) return null;
 
   const apriMenu = () => {
@@ -87,6 +99,11 @@ export default function AppShell() {
           </div>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          {demo.data && (
+            <p className="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-amber-900">
+              L’archivio contiene polizze dimostrative. Verifica l’origine dei dati prima di usare importi e documenti.
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

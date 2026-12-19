@@ -310,6 +310,13 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
               : "Rinnovi ordinati per scadenza della polizza"
         }
       >
+        {staff && !rate && !preventivi && (
+          <Button variant="outline" asChild>
+            <Link to={filtri.compagnia ? "/omnia?compagnia=" + encodeURIComponent(filtri.compagnia) : "/omnia"}>
+              Integrazione Omnia
+            </Link>
+          </Button>
+        )}
         {d && (
           <div className="text-right">
             <div className="text-xs text-muted-foreground">

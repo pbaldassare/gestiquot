@@ -1,4 +1,5 @@
 import EstrattiConto from "@/pages/agenzia/EstrattiConto";
+import Omnia from "@/pages/agenzia/Omnia";
 import PrimaNota from "@/pages/agenzia/PrimaNota";
 import Scadenzario, { Insoluti, Preventivi } from "@/pages/agenzia/Scadenzario";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -43,6 +44,7 @@ const pagine: Record<string, () => JSX.Element> = {
   "/utenti": Utenti,
   "/preventivi": Preventivi,
   "/scadenzario": Scadenzario,
+  "/omnia": Omnia,
   "/insoluti": Insoluti,
   "/polizze": Polizze,
   "/sinistri": Sinistri,

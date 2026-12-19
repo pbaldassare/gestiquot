@@ -130,6 +130,9 @@ function DatiAgenzia() {
 
   return (
     <form onSubmit={invia} noValidate className="max-w-3xl rounded-xl border bg-card p-6">
+      {data?.numero_rui && (
+        <p className="mb-5 text-sm">Iscrizione RUI <strong className="font-mono">{data.numero_rui}</strong></p>
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
         {campiDati.map((c) => (
           <div key={c.k} className={c.largo ? "sm:col-span-2" : undefined}>

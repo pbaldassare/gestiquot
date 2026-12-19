@@ -8,6 +8,7 @@ export const nomeRuolo: Record<Ruolo, string> = {
 };
 
 export interface Agenzia {
+  numero_rui?: string | null;
   id: string;
   nome: string;
   partita_iva: string | null;
