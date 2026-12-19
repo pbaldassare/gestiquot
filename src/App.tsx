@@ -1,3 +1,4 @@
+import EstrattiConto from "@/pages/agenzia/EstrattiConto";
 import PrimaNota from "@/pages/agenzia/PrimaNota";
 import Scadenzario, { Insoluti } from "@/pages/agenzia/Scadenzario";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -49,6 +50,7 @@ const pagine: Record<string, () => JSX.Element> = {
   "/compagnie": Compagnie,
   "/provvigioni/produttori": ProvvigioniProduttori,
   "/provvigioni/compagnie": ProvvigioniCompagnie,
+  "/estratti-conto": EstrattiConto,
   "/prima-nota": PrimaNota,
   "/movimenti-bancari": MovimentiBancari,
   "/impostazioni": Impostazioni,

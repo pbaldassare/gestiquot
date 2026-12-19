@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import PageHeader from "@/components/layout/PageHeader";
 import Elenco, { Doppia } from "@/components/Elenco";
 import { euro, percento } from "@/lib/formato";
@@ -28,6 +29,7 @@ export default function ProvvigioniProduttori() {
         a={(r) => `/produttori/${r.id}`}
         colonne={[
           { titolo: "Produttore", ordina: (r) => r.nome, cella: (r) => <Doppia su={r.nome} giu={r.email} /> },
+    { titolo:"Estratto", cella:r=><Link className="font-medium text-primary hover:underline" to={"/estratti-conto?tipo=produttori&id="+r.id}>Estratto conto</Link> },
           { titolo: "Percentuale", numero: true, cella: (r) => percento(r.provvigione_pct) },
           { titolo: "Quietanze", numero: true, cella: (r) => r.quietanze },
           { titolo: "Maturato", numero: true, cella: (r) => euro(r.maturato) },

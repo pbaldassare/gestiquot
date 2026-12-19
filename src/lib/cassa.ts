@@ -26,6 +26,7 @@ export async function aggiorna(qc: QueryClient) {
   await Promise.all(
     [
       "giornale",
+      "estratto-conto",
       "ricevuta",
       "scadenze",
       "movimenti_bancari",

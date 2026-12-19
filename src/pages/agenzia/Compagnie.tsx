@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
@@ -55,6 +56,7 @@ export default function Compagnie() {
         vuoto="Nessuna compagnia"
         colonne={[
           { titolo: "Compagnia", ordina: (r) => r.ragione_sociale, cella: (r) => <Doppia su={r.ragione_sociale} giu={r.codice} /> },
+    { titolo:"Estratto", cella:r=><Link className="font-medium text-primary hover:underline" to={"/estratti-conto?tipo=compagnie&id="+r.id}>Estratto conto</Link> },
           { titolo: "P.IVA", cella: (r) => <span className="font-mono text-[13px]">{r.partita_iva ?? "—"}</span> },
           { titolo: "Contatti", cella: (r) => <Doppia su={r.telefono ?? "—"} giu={r.email} /> },
           { titolo: "Polizze", numero: true, ordina: (r) => r.polizze[0]?.count ?? 0, cella: (r) => r.polizze[0]?.count ?? 0 },

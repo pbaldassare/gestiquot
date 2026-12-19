@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -101,6 +101,7 @@ export default function SchedaProduttore() {
         }
         sotto={
           <>
+            {staff&&<Link className={collegamento} to={"/estratti-conto?tipo=produttori&id="+p.id}>Estratto conto</Link>}
             {p.codice && <span className="font-mono text-[13px]">{p.codice}</span>}
             <span>Provvigione: {percento(p.provvigione_pct)}</span>
           </>

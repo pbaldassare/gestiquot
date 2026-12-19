@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   FileText,
   HandCoins,
-  Landmark, Wallet,
+  Landmark, Wallet, BookOpen,
   Percent,
   Settings,
   ShieldAlert,
@@ -67,7 +67,11 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
   },
   {
     titolo: "Contabilità",
-    voci: [{a:"/prima-nota",label:"Prima nota e cassa",icona:Wallet,ruoli:AGENZIA},{ a: "/movimenti-bancari", label: "Movimenti bancari", icona: Landmark, ruoli: AGENZIA }],
+    voci: [
+      { a: "/prima-nota", label: "Prima nota e cassa", icona: Wallet, ruoli: AGENZIA },
+      { a: "/estratti-conto", label: "Estratti conto", icona: BookOpen, ruoli: AGENZIA },
+      { a: "/movimenti-bancari", label: "Movimenti bancari", icona: Landmark, ruoli: AGENZIA },
+    ],
   },
   {
     titolo: "Sistema",

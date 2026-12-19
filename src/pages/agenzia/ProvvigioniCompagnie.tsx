@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import PageHeader from "@/components/layout/PageHeader";
 import Elenco, { type Colonna } from "@/components/Elenco";
 import { euro, percento } from "@/lib/formato";
@@ -22,6 +23,7 @@ export default function ProvvigioniCompagnie() {
   const perId = new Map(totali.data?.map(x=>[x.id,x]));
   const colonne: Colonna<Riga>[] = [
     { titolo: "Compagnia", cella: (r) => <span className="font-medium">{r.ragione_sociale}</span> },
+    { titolo:"Estratto", cella:r=><Link className="font-medium text-primary hover:underline" to={"/estratti-conto?tipo=compagnie&id="+r.id}>Estratto conto</Link> },
     { titolo:"Attese", numero:true, cella:r=>euro(perId.get(r.id)?.atteso ?? 0) },
     { titolo:"Ricevute", numero:true, cella:r=>euro(perId.get(r.id)?.ricevuto ?? 0) },
     { titolo:"Residuo", numero:true, cella:r=>euro((perId.get(r.id)?.atteso ?? 0)-(perId.get(r.id)?.ricevuto ?? 0)) },
