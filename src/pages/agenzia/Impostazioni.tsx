@@ -169,6 +169,7 @@ type BozzaConto = Omit<ContoCorrente, "id"> & { id?: string; usato: boolean };
 const contoVuoto: BozzaConto = {
   nome: "",
   banca: "",
+  codice_omnia: "",
   iban: "",
   intestatario: "",
   attivo: true,
@@ -202,6 +203,7 @@ function ContiCorrenti() {
       const riga = {
         nome: b.nome.trim(),
         banca: b.banca?.trim() || null,
+        codice_omnia: b.codice_omnia?.trim() || null,
         iban: pulisciIban(b.iban),
         intestatario: b.intestatario?.trim() || null,
         attivo: b.attivo,
@@ -211,7 +213,11 @@ function ContiCorrenti() {
         ? await supabase.from("conti_correnti").update(riga).eq("id", b.id)
         : await supabase.from("conti_correnti").insert(riga);
       if (error)
-        throw new Error(error.code === "23505" ? "Questo IBAN è già registrato." : "Salvataggio non riuscito. Riprova.");
+        throw new Error(
+          error.code === "23505"
+            ? "Un altro conto usa già questo IBAN o codice Omnia."
+            : "Salvataggio non riuscito. Riprova.",
+        );
     },
     onSuccess: (_, b) => {
       qc.invalidateQueries({ queryKey: ["conti_correnti"] });
@@ -242,6 +248,7 @@ function ContiCorrenti() {
             id: c.id,
             nome: c.nome,
             banca: c.banca ?? "",
+            codice_omnia: c.codice_omnia ?? "",
             iban: formattaIban(c.iban),
             intestatario: c.intestatario ?? "",
             attivo: c.attivo,
@@ -284,7 +291,12 @@ function ContiCorrenti() {
         chiave={(r) => r.id}
         vuoto="Nessun conto corrente. Aggiungi il primo per poter abbinare i movimenti bancari."
         colonne={[
-          { titolo: "Conto", cella: (r) => <Doppia su={r.nome} giu={r.banca} /> },
+          {
+            titolo: "Conto",
+            cella: (r) => (
+              <Doppia su={r.nome} giu={[r.banca, r.codice_omnia && `Omnia ${r.codice_omnia}`].filter(Boolean).join(" · ")} />
+            ),
+          },
           {
             titolo: "IBAN",
             cella: (r) => <span className="whitespace-nowrap font-mono text-[13px]">{formattaIban(r.iban)}</span>,
@@ -334,6 +346,14 @@ function ContiCorrenti() {
                   id="c-banca"
                   value={bozza.banca ?? ""}
                   onChange={(e) => setBozza({ ...bozza, banca: e.target.value })}
+                />
+              </Campo>
+              <Campo id="c-omnia" label="Codice conto Omnia" aiuto="Facoltativo. Usa il codice della voce Banca del piano dei conti.">
+                <Input
+                  id="c-omnia"
+                  maxLength={60}
+                  value={bozza.codice_omnia ?? ""}
+                  onChange={(e) => setBozza({ ...bozza, codice_omnia: e.target.value })}
                 />
               </Campo>
               <div className="space-y-1.5">

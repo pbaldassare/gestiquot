@@ -28,6 +28,7 @@ export interface ContoCorrente {
   id: string;
   nome: string;
   banca: string | null;
+  codice_omnia: string | null;
   iban: string;
   intestatario: string | null;
   attivo: boolean;
