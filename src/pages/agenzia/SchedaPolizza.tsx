@@ -37,6 +37,7 @@ interface Collegata {
   sostituisce_id: string | null;
 }
 interface Quietanza {
+  acconto:number;
   id: string;
   numero_rata: number;
   dal: string;
@@ -103,7 +104,7 @@ export default function SchedaPolizza() {
         supabase
           .from("quietanze")
           .select(
-            "id, numero_rata, dal, al, premio_lordo, stato, data_incasso, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
+            "id, numero_rata, dal, al, premio_lordo, acconto, stato, data_incasso, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
           )
           .eq("polizza_id", pol.id)
           .order("numero_rata"),
@@ -133,8 +134,8 @@ export default function SchedaPolizza() {
   if (!q.data) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Polizza non trovata" />;
   const { polizza: p, precedente, successiva, sostituita, sostituitaDa, quietanze, sinistri, sospensioni, storni, provvigioni } = q.data;
   const s = stato(statiPolizza, p.stato);
-  const incassato = quietanze.filter((x) => x.stato === "incassata").reduce((t, x) => t + Number(x.premio_lordo), 0);
-  const daIncassare = quietanze.filter((x) => x.stato === "da_incassare").reduce((t, x) => t + Number(x.premio_lordo), 0);
+  const incassato = quietanze.reduce((t,x)=>t+Number(x.stato==="incassata"?x.premio_lordo:x.acconto),0);
+  const daIncassare=quietanze.filter(x=>x.stato==="da_incassare").reduce((t,x)=>t+x.premio_lordo-x.acconto,0);
   const portafoglio = sospensioni.length + storni.length + (sostituita ? 1 : 0) + (sostituitaDa ? 1 : 0);
 
   return (
@@ -202,6 +203,7 @@ export default function SchedaPolizza() {
                         dettaglio={
                           <>
                             {data(x.dal)} – {data(x.al)}
+                            {x.acconto>0&&" · acconto "+euro(x.acconto)+" · residuo "+euro(x.premio_lordo-x.acconto)}
                             {x.data_incasso && ` · incassata il ${data(x.data_incasso)}`}
                             {pag && ` · bonifico del ${data(pag.data_operazione)}${pag.conto ? ` su ${pag.conto.nome}` : ""}`}
                           </>

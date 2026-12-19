@@ -1,3 +1,4 @@
+import AbbinaMovimento from "@/components/AbbinaMovimento";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -212,6 +213,7 @@ function Lista({ rate }: { rate: boolean }) {
   const { profilo } = useAuth();
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
   const [params, setParams] = useSearchParams();
+  const [incasso,setIncasso]=useState<Riga|null>(null);
   const [aperta, setAperta] = useState<Riga | null>(null);
   const [testo, setTesto] = useState(params.get("q") ?? "");
   const fasi = rate ? recuperi : rinnovi;
@@ -422,9 +424,9 @@ function Lista({ rate }: { rate: boolean }) {
                 {
                   titolo: "Azioni",
                   cella: (r: Riga) => (
-                    <Button variant="outline" onClick={() => setAperta(r)}>
+                    <div className="flex gap-2">{rate&&<Button onClick={()=>setIncasso(r)}>Incassa</Button>}<Button variant="outline" onClick={() => setAperta(r)}>
                       Gestisci
-                    </Button>
+                    </Button></div>
                   ),
                 },
               ]
@@ -446,6 +448,7 @@ function Lista({ rate }: { rate: boolean }) {
           </Button>
         </div>
       )}
+      {staff&&incasso&&<AbbinaMovimento movimento={null} manuale={{cliente:incasso.cliente,rata:incasso.id}} onChiudi={()=>setIncasso(null)}/>}
       {staff && aperta && <Dettaglio r={aperta} utenti={utenti} chiudi={() => setAperta(null)} />}
     </>
   );

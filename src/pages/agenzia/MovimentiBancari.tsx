@@ -1,3 +1,4 @@
+import { aggiorna,descriviErrore } from "@/lib/cassa";
 import { useState } from "react";
 import { Link,useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,10 +38,10 @@ export default function MovimentiBancari() {
   const [daAbbinare, setDaAbbinare] = useState<Riga | null>(null);
 
   async function annulla(r: Riga) {
-    if (!window.confirm("Annullare l'abbinamento? Le rate collegate tornano «Da incassare».")) return;
+    if (!window.confirm("Annullare l'abbinamento? Sarà ripristinato il residuo delle rate. Per i nuovi incassi verrà registrato uno storno in prima nota.")) return;
     const { error } = await supabase.rpc("annulla_abbinamento", { p_movimento: r.id });
-    if (error) return void toast.error("Annullamento non riuscito.");
-    await Promise.all(["movimenti_bancari", "scadenze","rate-da-incassare", "panoramica", "scheda-cliente", "scheda-polizza"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    if (error) return void toast.error(descriviErrore(error));
+    await aggiorna(qc);
     toast.success("Abbinamento annullato");
   }
   const conti = useTabella<{id:string;nome:string}>("conti_correnti","id,nome",{colonna:"nome"}).data ?? [];

@@ -1,3 +1,4 @@
+import PrimaNota from "@/pages/agenzia/PrimaNota";
 import Scadenzario, { Insoluti } from "@/pages/agenzia/Scadenzario";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -48,6 +49,7 @@ const pagine: Record<string, () => JSX.Element> = {
   "/compagnie": Compagnie,
   "/provvigioni/produttori": ProvvigioniProduttori,
   "/provvigioni/compagnie": ProvvigioniCompagnie,
+  "/prima-nota": PrimaNota,
   "/movimenti-bancari": MovimentiBancari,
   "/impostazioni": Impostazioni,
 };

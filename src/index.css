@@ -69,3 +69,25 @@
     @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground/80;
   }
 }
+
+@media print {
+  body:has(.gq-stampa) > :not(.gq-stampa),
+  .gq-stampa > button,
+  body:has(.gq-bilancio):not(:has(.gq-stampa)) :is(body, #root, #root *):has(.gq-bilancio) > :not(:has(.gq-bilancio), .gq-bilancio) {
+    display: none !important;
+  }
+  body:has(.gq-stampa), body:has(.gq-bilancio) {
+    overflow: visible !important;
+    background: white;
+  }
+  body .gq-stampa, body .gq-bilancio {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

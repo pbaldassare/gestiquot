@@ -50,6 +50,7 @@ interface Sinistro {
   polizza: { id: string; numero: string };
 }
 interface Rata {
+  acconto:number;
   id: string;
   numero_rata: number;
   dal: string;
@@ -76,7 +77,7 @@ export default function SchedaCliente() {
   const q = useQuery({
     queryKey: ["scheda-cliente", id],
     queryFn: async () => {
-      const [c, p, s, r, m] = await Promise.all([
+      const [c, p, s, r, m, registro] = await Promise.all([
         supabase.from("clienti").select("*, classe:classi_clienti(nome, colore), produttore:produttori(nome)").eq("id", id!).maybeSingle(),
         supabase
           .from("polizze")
@@ -90,7 +91,7 @@ export default function SchedaCliente() {
           .order("data_accadimento", { ascending: false }),
         supabase
           .from("quietanze")
-          .select("id, numero_rata, dal, premio_lordo, polizza:polizze!inner(id, numero, cliente_id)")
+          .select("id, numero_rata, dal, premio_lordo, acconto, polizza:polizze!inner(id, numero, cliente_id)")
           .eq("polizza.cliente_id", id!)
           .eq("stato", "da_incassare")
           .order("dal"),
@@ -99,14 +100,16 @@ export default function SchedaCliente() {
           .select("id, data_operazione, importo, stato, causale, conto:conti_correnti(nome)")
           .eq("cliente_id", id!)
           .order("data_operazione", { ascending: false }),
+        supabase.from("prima_nota").select("id,progressivo,giorno,importo,tipo,metodo").eq("cliente_id",id!).order("progressivo",{ascending:false}).limit(30),
       ]);
-      const errore = c.error ?? p.error ?? s.error ?? r.error ?? m.error;
+      const errore = c.error ?? p.error ?? s.error ?? r.error ?? m.error ?? registro.error;
       if (errore) throw errore;
       return {
         cliente: c.data as unknown as Cliente | null,
         polizze: ((p.data ?? []) as unknown as Polizza[]).sort((a, b) => (ordineStato[a.stato] ?? 9) - (ordineStato[b.stato] ?? 9)),
         sinistri: (s.data ?? []) as unknown as Sinistro[],
         rate: (r.data ?? []) as unknown as Rata[],
+        registro: registro.data??[],
         movimenti: (m.data ?? []) as unknown as Movimento[],
       };
     },
@@ -116,7 +119,7 @@ export default function SchedaCliente() {
   if (!c) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Cliente non trovato" />;
   const { polizze, sinistri, rate, movimenti } = q.data!;
   const attive = polizze.filter((p) => p.stato === "attiva" || p.stato === "sospesa");
-  const daIncassare = rate.reduce((t, x) => t + Number(x.premio_lordo), 0);
+  const daIncassare = rate.reduce((t, x) => t + x.premio_lordo - x.acconto, 0);
   const scadute = rate.filter((x) => x.dal < new Date().toISOString().slice(0, 10));
 
   return (
@@ -186,8 +189,11 @@ export default function SchedaCliente() {
               )}
             </Sezione>
 
+            {staff&&q.data!.registro.length>0&&<Sezione titolo="Prima nota · ultimi 30 movimenti" piatta><ul className="divide-y">
+              {q.data!.registro.map(x=><Riga key={x.id} titolo={x.tipo+" n. "+x.progressivo} dettaglio={data(x.giorno)+" · "+x.metodo} destra={euro(x.importo)} a={"/prima-nota?giorno="+x.giorno+"&ricevuta="+x.id}/> )}
+            </ul></Sezione>}
             {staff && (
-              <Sezione titolo="Pagamenti ricevuti" conteggio={movimenti.length} piatta>
+              <Sezione titolo="Movimenti bancari" conteggio={movimenti.length} piatta>
                 {movimenti.length === 0 ? (
                   <Vuoto>Nessun movimento bancario abbinato a questo cliente.</Vuoto>
                 ) : (
@@ -235,7 +241,7 @@ export default function SchedaCliente() {
                       <span>
                         {data(x.dal)} · <span className="font-mono">{x.polizza.numero}</span>
                       </span>
-                      <span className="tabular-nums">{euro(x.premio_lordo)}</span>
+                      <span className="tabular-nums">{euro(x.premio_lordo-x.acconto)}</span>
                     </li>
                   ))}
                   {rate.length > 5 && <li className="text-muted-foreground">e altre {rate.length - 5}</li>}
