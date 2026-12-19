@@ -1,3 +1,5 @@
+import { useNumeroPagina } from "@/components/Paginazione";
+import { intervallo } from "@/lib/paginazione";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,7 +41,9 @@ export default function Impostazioni() {
             onClick={() => setParams(s.id === "dati" ? {} : { scheda: s.id }, { replace: true })}
             className={cn(
               "-mb-px border-b-2 px-4 pb-3 pt-1 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              attiva === s.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+              attiva === s.id
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {s.label}
@@ -55,7 +59,10 @@ export default function Impostazioni() {
 
 /* ---------- Dati agenzia ---------- */
 
-type Dati = Pick<Agenzia, "nome" | "partita_iva" | "codice_fiscale" | "email" | "pec" | "telefono" | "indirizzo" | "cap" | "comune" | "provincia">;
+type Dati = Pick<
+  Agenzia,
+  "nome" | "partita_iva" | "codice_fiscale" | "email" | "pec" | "telefono" | "indirizzo" | "cap" | "comune" | "provincia"
+>;
 const campiDati: { k: keyof Dati; label: string; tipo?: string; mono?: boolean; largo?: boolean; max?: number }[] = [
   { k: "nome", label: "Nome agenzia", largo: true },
   { k: "partita_iva", label: "Partita IVA", mono: true, max: 11 },
@@ -112,7 +119,9 @@ function DatiAgenzia() {
 
   if (isLoading || !bozza)
     return error ? (
-      <p role="alert" className="text-sm text-destructive">Impossibile caricare i dati dell'agenzia. Ricarica la pagina.</p>
+      <p role="alert" className="text-sm text-destructive">
+        Impossibile caricare i dati dell'agenzia. Ricarica la pagina.
+      </p>
     ) : (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
         <Loader2 className="h-4 w-4 animate-spin" /> Caricamento…
@@ -154,23 +163,34 @@ function DatiAgenzia() {
 
 type Conto = ContoCorrente & { movimenti_bancari: { count: number }[] };
 type BozzaConto = Omit<ContoCorrente, "id"> & { id?: string; usato: boolean };
-const contoVuoto: BozzaConto = { nome: "", banca: "", iban: "", intestatario: "", attivo: true, predefinito: false, usato: false };
+const contoVuoto: BozzaConto = {
+  nome: "",
+  banca: "",
+  iban: "",
+  intestatario: "",
+  attivo: true,
+  predefinito: false,
+  usato: false,
+};
 
 function ContiCorrenti() {
   const qc = useQueryClient();
   const [bozza, setBozza] = useState<BozzaConto | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
+  const pag = useNumeroPagina();
   const q = useQuery({
-    queryKey: ["conti_correnti"],
+    queryKey: ["conti_correnti", pag.pagina],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from("conti_correnti")
-        .select("*, movimenti_bancari(count)")
+        .select("*, movimenti_bancari(count)", { count: "exact" })
         .order("predefinito", { ascending: false })
-        .order("nome");
+        .order("nome")
+        .order("id")
+        .range(...intervallo(pag.pagina));
       if (error) throw error;
-      return data as Conto[];
+      return { righe: data as Conto[], totale: count ?? 0 };
     },
   });
 
@@ -184,8 +204,11 @@ function ContiCorrenti() {
         attivo: b.attivo,
         predefinito: b.attivo && b.predefinito,
       };
-      const { error } = b.id ? await supabase.from("conti_correnti").update(riga).eq("id", b.id) : await supabase.from("conti_correnti").insert(riga);
-      if (error) throw new Error(error.code === "23505" ? "Questo IBAN è già registrato." : "Salvataggio non riuscito. Riprova.");
+      const { error } = b.id
+        ? await supabase.from("conti_correnti").update(riga).eq("id", b.id)
+        : await supabase.from("conti_correnti").insert(riga);
+      if (error)
+        throw new Error(error.code === "23505" ? "Questo IBAN è già registrato." : "Salvataggio non riuscito. Riprova.");
     },
     onSuccess: (_, b) => {
       qc.invalidateQueries({ queryKey: ["conti_correnti"] });
@@ -212,7 +235,16 @@ function ContiCorrenti() {
     setErrore(null);
     setBozza(
       c
-        ? { id: c.id, nome: c.nome, banca: c.banca ?? "", iban: formattaIban(c.iban), intestatario: c.intestatario ?? "", attivo: c.attivo, predefinito: c.predefinito, usato: (c.movimenti_bancari[0]?.count ?? 0) > 0 }
+        ? {
+            id: c.id,
+            nome: c.nome,
+            banca: c.banca ?? "",
+            iban: formattaIban(c.iban),
+            intestatario: c.intestatario ?? "",
+            attivo: c.attivo,
+            predefinito: c.predefinito,
+            usato: (c.movimenti_bancari[0]?.count ?? 0) > 0,
+          }
         : contoVuoto,
     );
   }
@@ -234,22 +266,26 @@ function ContiCorrenti() {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">
-          I conti su cui l'agenzia riceve i pagamenti. Ogni estratto conto importato va su uno di questi conti; il predefinito è proposto per
-          primo.
+          I conti su cui l'agenzia riceve i pagamenti. Ogni estratto conto importato va su uno di questi conti; il
+          predefinito è proposto per primo.
         </p>
         <Button className="ml-auto h-10 px-5" onClick={() => apri()}>
           <Plus /> Aggiungi conto
         </Button>
       </div>
       <Elenco
-        righe={q.data}
+        righe={q.data?.righe}
+        paginazione={{ ...pag, totale: q.data?.totale ?? 0 }}
         caricamento={q.isLoading}
         errore={q.error}
         chiave={(r) => r.id}
         vuoto="Nessun conto corrente. Aggiungi il primo per poter abbinare i movimenti bancari."
         colonne={[
           { titolo: "Conto", cella: (r) => <Doppia su={r.nome} giu={r.banca} /> },
-          { titolo: "IBAN", cella: (r) => <span className="whitespace-nowrap font-mono text-[13px]">{formattaIban(r.iban)}</span> },
+          {
+            titolo: "IBAN",
+            cella: (r) => <span className="whitespace-nowrap font-mono text-[13px]">{formattaIban(r.iban)}</span>,
+          },
           { titolo: "Intestatario", cella: (r) => r.intestatario ?? "—" },
           { titolo: "Movimenti", numero: true, cella: (r) => r.movimenti_bancari[0]?.count ?? 0 },
           {
@@ -276,17 +312,31 @@ function ContiCorrenti() {
       <Sheet open={!!bozza} onOpenChange={(o) => !o && setBozza(null)}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
           <SheetTitle className="text-xl font-bold">{bozza?.id ? bozza.nome || "Conto" : "Nuovo conto corrente"}</SheetTitle>
-          <SheetDescription className="text-sm text-muted-foreground">Dati del conto su cui arrivano i pagamenti.</SheetDescription>
+          <SheetDescription className="text-sm text-muted-foreground">
+            Dati del conto su cui arrivano i pagamenti.
+          </SheetDescription>
           {bozza && (
             <form onSubmit={invia} noValidate className="mt-6 space-y-5">
               <Campo id="c-nome" label="Nome del conto">
-                <Input id="c-nome" placeholder="Conto premi" value={bozza.nome} onChange={(e) => setBozza({ ...bozza, nome: e.target.value })} autoFocus />
+                <Input
+                  id="c-nome"
+                  placeholder="Conto premi"
+                  value={bozza.nome}
+                  onChange={(e) => setBozza({ ...bozza, nome: e.target.value })}
+                  autoFocus
+                />
               </Campo>
               <Campo id="c-banca" label="Banca">
-                <Input id="c-banca" value={bozza.banca ?? ""} onChange={(e) => setBozza({ ...bozza, banca: e.target.value })} />
+                <Input
+                  id="c-banca"
+                  value={bozza.banca ?? ""}
+                  onChange={(e) => setBozza({ ...bozza, banca: e.target.value })}
+                />
               </Campo>
               <div className="space-y-1.5">
-                <label htmlFor="c-iban" className="eyebrow">IBAN</label>
+                <label htmlFor="c-iban" className="eyebrow">
+                  IBAN
+                </label>
                 <Input
                   id="c-iban"
                   className="font-mono uppercase"
@@ -297,12 +347,26 @@ function ContiCorrenti() {
                   aria-describedby="c-iban-stato"
                   aria-invalid={ibanStato === false}
                 />
-                <p id="c-iban-stato" className={cn("text-[12px]", ibanStato === false ? "text-destructive" : ibanStato ? "text-success" : "text-muted-foreground")}>
-                  {ibanStato === null ? "Puoi incollarlo con o senza spazi." : ibanStato ? "IBAN valido." : "IBAN non valido: manca qualche carattere o ce n'è uno sbagliato."}
+                <p
+                  id="c-iban-stato"
+                  className={cn(
+                    "text-[12px]",
+                    ibanStato === false ? "text-destructive" : ibanStato ? "text-success" : "text-muted-foreground",
+                  )}
+                >
+                  {ibanStato === null
+                    ? "Puoi incollarlo con o senza spazi."
+                    : ibanStato
+                      ? "IBAN valido."
+                      : "IBAN non valido: manca qualche carattere o ce n'è uno sbagliato."}
                 </p>
               </div>
               <Campo id="c-int" label="Intestatario">
-                <Input id="c-int" value={bozza.intestatario ?? ""} onChange={(e) => setBozza({ ...bozza, intestatario: e.target.value })} />
+                <Input
+                  id="c-int"
+                  value={bozza.intestatario ?? ""}
+                  onChange={(e) => setBozza({ ...bozza, intestatario: e.target.value })}
+                />
               </Campo>
 
               <div className="space-y-3 rounded-lg border bg-muted/60 p-4">
@@ -340,14 +404,19 @@ function ContiCorrenti() {
                     variant="ghost"
                     className="ml-auto h-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     disabled={elimina.isPending}
-                    onClick={() => window.confirm(`Eliminare il conto «${bozza.nome}»? Non si può annullare.`) && elimina.mutate(bozza.id!)}
+                    onClick={() =>
+                      window.confirm(`Eliminare il conto «${bozza.nome}»? Non si può annullare.`) &&
+                      elimina.mutate(bozza.id!)
+                    }
                   >
                     Elimina
                   </Button>
                 )}
               </div>
               {bozza.id && bozza.usato && (
-                <p className="text-[12px] text-muted-foreground">Il conto ha movimenti collegati: non si elimina, ma puoi disattivarlo.</p>
+                <p className="text-[12px] text-muted-foreground">
+                  Il conto ha movimenti collegati: non si elimina, ma puoi disattivarlo.
+                </p>
               )}
             </form>
           )}
@@ -357,7 +426,19 @@ function ContiCorrenti() {
   );
 }
 
-function Spunta({ checked, onChange, titolo, testo, disabled }: { checked: boolean; onChange: (v: boolean) => void; titolo: string; testo: string; disabled?: boolean }) {
+function Spunta({
+  checked,
+  onChange,
+  titolo,
+  testo,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  titolo: string;
+  testo: string;
+  disabled?: boolean;
+}) {
   return (
     <label className={cn("flex items-start gap-3", disabled && "opacity-60")}>
       <input

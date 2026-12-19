@@ -1,3 +1,4 @@
+import Paginazione from "@/components/Paginazione";
 import { useNavigate } from "react-router-dom";
 import { centesimi, descriviErrore, giornoRoma, scrivi } from "@/lib/cassa";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +19,7 @@ export interface MovimentoDaAbbinare {
   causale: string | null;
 }
 interface Rata {
+  suggerita: boolean;
   id: string;
   numero_rata: number;
   dal: string;
@@ -75,16 +77,22 @@ export default function AbbinaMovimento({
     },
   });
   const [cliente, setCliente] = useState<{ id: string; denominazione: string } | null>(null);
-  const [scelte, setScelte] = useState<Set<string>>(new Set());
+  const [pagina, setPagina] = useState(1);
+  const [scelte, setScelte] = useState<Map<string, Rata> | null>(null);
+  function cambiaCliente(c: typeof cliente) {
+    setCliente(c);
+    setPagina(1);
+    setScelte(null);
+    setQuote({});
+  }
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
 
   useEffect(() => {
     setCerca("");
-    setCliente(manuale?.cliente ?? null);
+    cambiaCliente(manuale?.cliente ?? null);
     setRichiesta(crypto.randomUUID());
-    setScelte(new Set());
-    setQuote({});
+
     setErrore(null);
   }, [movimento?.id, manuale?.rata]);
 
@@ -106,32 +114,29 @@ export default function AbbinaMovimento({
   }, [movimento, clienti.data, cerca]);
 
   const rate = useQuery({
-    queryKey: ["rate-da-incassare", cliente?.id],
+    queryKey: ["rate-da-incassare", cliente?.id, pagina, manuale?.rata, movimento?.importo],
     enabled: !!cliente,
     queryFn: async () => {
-      const { data: r, error } = await supabase
-        .from("quietanze")
-        .select("id, numero_rata, dal, premio_lordo, acconto, polizza:polizze!inner(numero, cliente_id)")
-        .eq("polizza.cliente_id", cliente!.id)
-        .eq("stato", "da_incassare")
-        .order("dal");
+      const { data, error } = await supabase.rpc("rate_incasso", {
+        p_cliente: cliente!.id,
+        p_pagina: pagina,
+        p_rata: manuale?.rata ?? null,
+        p_importo: movimento?.importo ?? null,
+      });
       if (error) throw error;
-      return r as unknown as Rata[];
+      return data as { righe: Rata[]; totale: number };
     },
   });
-
   const residuo = (r: Rata) => Math.round((r.premio_lordo - r.acconto) * 100);
-  useEffect(() => {
-    const uguali =
-      rate.data?.filter((r) => (manuale ? r.id === manuale.rata : residuo(r) === Math.round((movimento?.importo ?? 0) * 100))) ??
-      [];
-    setScelte(new Set(uguali.length === 1 ? [uguali[0]!.id] : []));
-    setQuote({});
-  }, [cliente?.id, rate.data, movimento?.id, manuale?.rata]);
   const inserito = (r: Rata) => quote[r.id] ?? (residuo(r) / 100).toFixed(2).replace(".", ",");
-  const selezionate = rate.data?.filter((r) => scelte.has(r.id)) ?? [];
+  const selezione = scelte ?? new Map(rate.data?.righe.filter((r) => r.suggerita).map((r) => [r.id, r]));
+  const selezionate = [...selezione.values()];
+  function vai(n: number) {
+    setScelte(selezione);
+    setPagina(n);
+  }
   const voci = selezionate.map((r) => ({ id: r.id, quota: centesimi(inserito(r)) / 100, residuo: residuo(r) / 100 }));
-  const valido = voci.length > 0 && voci.every((x) => x.quota > 0 && x.quota <= x.residuo);
+  const valido = rate.isSuccess && voci.length > 0 && voci.every((x) => x.quota > 0 && x.quota <= x.residuo);
   const totale = voci.reduce((t, v) => t + Math.round(v.quota * 100), 0) / 100;
   const differenza = movimento ? Math.round((movimento.importo - totale) * 100) / 100 : 0;
   const resto = valido ? voci.reduce((t, v) => t + v.residuo - v.quota, 0) : 0;
@@ -145,6 +150,9 @@ export default function AbbinaMovimento({
           cliente.denominazione +
           " tramite " +
           (movimento ? "bonifico" : metodo) +
+          " per " +
+          selezionate.length +
+          (selezionate.length === 1 ? " rata" : " rate") +
           "? Residuo sulle rate selezionate " +
           euro(resto) +
           ".",
@@ -198,7 +206,11 @@ export default function AbbinaMovimento({
               <div className="grid gap-3">
                 <label className="grid gap-2 text-sm">
                   Metodo di pagamento
-                  <select className="rounded-lg border bg-card p-2" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+                  <select
+                    className="rounded-lg border bg-card p-2"
+                    value={metodo}
+                    onChange={(e) => setMetodo(e.target.value)}
+                  >
                     <option>Contanti</option>
                     <option>POS</option>
                   </select>
@@ -233,10 +245,11 @@ export default function AbbinaMovimento({
                     <li key={c.id}>
                       <button
                         type="button"
-                        onClick={() => setCliente(c)}
+                        onClick={() => cambiaCliente(c)}
                         className="block w-full px-3 py-2.5 text-left text-sm font-medium text-primary hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {c.denominazione} <small className="text-muted-foreground">{c.codice_fiscale || c.partita_iva}</small>
+                        {c.denominazione}{" "}
+                        <small className="text-muted-foreground">{c.codice_fiscale || c.partita_iva}</small>
                       </button>
                     </li>
                   ))}
@@ -257,7 +270,7 @@ export default function AbbinaMovimento({
               <div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-semibold">{cliente.denominazione}</span>
-                  <Button variant="outline" size="sm" className="h-9" onClick={() => setCliente(null)}>
+                  <Button variant="outline" size="sm" className="h-9" onClick={() => cambiaCliente(null)}>
                     Cambia cliente
                   </Button>
                 </div>
@@ -265,23 +278,23 @@ export default function AbbinaMovimento({
                   <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status">
                     <Loader2 className="h-4 w-4 animate-spin" /> Caricamento…
                   </p>
-                ) : !rate.data?.length ? (
+                ) : !rate.data?.totale ? (
                   <p className="mt-4 text-sm text-muted-foreground">
                     {rate.error ? "Impossibile leggere le rate." : "Questo cliente non ha rate da incassare."}
                   </p>
                 ) : (
                   <>
                     <ul className="mt-4 divide-y rounded-lg border">
-                      {rate.data.map((r) => (
+                      {rate.data.righe.map((r) => (
                         <li key={r.id}>
                           <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/60">
                             <input
                               type="checkbox"
                               className="h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
-                              checked={scelte.has(r.id)}
+                              checked={selezione.has(r.id)}
                               onChange={(e) => {
-                                const n = new Set(scelte);
-                                if (e.target.checked) n.add(r.id);
+                                const n = new Map(selezione);
+                                if (e.target.checked) n.set(r.id, r);
                                 else n.delete(r.id);
                                 setScelte(n);
                               }}
@@ -292,7 +305,7 @@ export default function AbbinaMovimento({
                             </span>
                             <span className="font-medium tabular-nums">{euro(residuo(r) / 100)}</span>
                           </label>
-                          {scelte.has(r.id) && (
+                          {selezione.has(r.id) && (
                             <label className="block p-3 pt-0 text-sm">
                               Importo ricevuto (€)
                               <Input
@@ -308,12 +321,23 @@ export default function AbbinaMovimento({
                         </li>
                       ))}
                     </ul>
+                    <Paginazione pagina={pagina} totale={rate.data.totale} vai={vai} />
+                    {selezionate.length > 0 && (
+                      <details className="mt-2 text-sm">
+                        <summary className="cursor-pointer font-medium">Rate selezionate · {selezionate.length}</summary>
+                        {selezionate.map((r) => (
+                          <div key={r.id}>
+                            {r.polizza.numero} · rata {r.numero_rata} · {inserito(r)} €
+                          </div>
+                        ))}
+                      </details>
+                    )}
                     <p className="mt-3 text-sm" aria-live="polite">
                       {valido ? (
                         <>
                           Incasso <b>{euro(totale)}</b> · residuo {euro(resto)}
                         </>
-                      ) : scelte.size > 0 ? (
+                      ) : selezione.size > 0 ? (
                         "Verifica gli importi. Usa al massimo due decimali e non superare il residuo."
                       ) : (
                         "Seleziona almeno una rata."

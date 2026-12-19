@@ -1,6 +1,8 @@
+import Paginazione, { type StatoPagine } from "@/components/Paginazione";
+import { intervallo, DIMENSIONE } from "@/lib/paginazione";
 import { usePagina, type Pagina } from "@/lib/usePagina";
-import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useMemo, useRef, type ReactNode } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Loader2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizza } from "@/lib/formato";
@@ -23,6 +25,7 @@ export interface Scheda<T> {
 
 interface Props<T> {
   remoto?: Pagina;
+  paginazione?: StatoPagine;
   riepilogo?: (totale: number, premi: number) => ReactNode;
   righe?: T[];
   caricamento?: boolean;
@@ -47,6 +50,7 @@ interface Props<T> {
 /** Elenco con ricerca, schede per stato e ordinamento. Su telefono ogni riga diventa un blocco impilato. */
 export default function Elenco<T>({
   remoto,
+  paginazione,
   riepilogo,
   righe,
   caricamento,
@@ -63,6 +67,8 @@ export default function Elenco<T>({
   largo,
 }: Props<T>) {
   const naviga = useNavigate();
+  const loc = useLocation();
+  const cima = useRef<HTMLDivElement>(null);
   // Ricerca e scheda stanno nell'indirizzo: tornando da una scheda di dettaglio si ritrova l'elenco com'era.
   const [params, setParams] = useSearchParams();
   const imposta = (k: string, v: string) =>
@@ -76,7 +82,12 @@ export default function Elenco<T>({
       },
       { replace: true },
     );
-  const [ord, setOrd] = useState<{ i: number; su: boolean } | null>(null);
+  const indice = Number(params.get("ordina") ?? 0);
+  const i = Math.abs(indice) - 1;
+  const ord = colonne[i]?.ordina ? { i, su: indice > 0 } : null;
+  function setOrd(v: { i: number; su: boolean } | null) {
+    imposta("ordina", v ? String((v.i + 1) * (v.su ? 1 : -1)) : "");
+  }
 
   const pag = usePagina<T>(remoto, ord);
   const tutte = schede ? [{ etichetta: tutti, filtro: () => true } as Scheda<T>, ...schede] : null;
@@ -86,8 +97,9 @@ export default function Elenco<T>({
   const setCerca = (v: string) => imposta("q", v);
   const setScheda = (i: number) => imposta("stato", String(i));
 
-  const visibili = useMemo(() => {
+  const risultati = useMemo(() => {
     if (remoto) return pag.righe ?? [];
+    if (paginazione) return righe ?? [];
     let r = righe ?? [];
     if (tutte) r = r.filter(tutte[scheda]!.filtro);
     const q = normalizza(cerca.trim());
@@ -109,7 +121,21 @@ export default function Elenco<T>({
     }
     return r;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righe, cerca, scheda, ord, remoto, pag.righe]);
+  }, [righe, cerca, scheda, ord, remoto, pag.righe, paginazione]);
+
+  const pagine = paginazione ?? (remoto ? pag : { pagina: pag.pagina, totale: risultati.length, vai: pag.vai });
+  const [inizio, fine] = intervallo(pagine.pagina);
+  const visibili = remoto || paginazione ? risultati : risultati.slice(inizio, fine + 1);
+  const pronta = !remoto || (!pag.attesa && !pag.errore);
+  const comandi = pronta && (
+    <Paginazione
+      {...pagine}
+      vai={(n) => {
+        if (cima.current && cima.current.getBoundingClientRect().top < 0) cima.current.scrollIntoView({ block: "start" });
+        pagine.vai(n);
+      }}
+    />
+  );
 
   if (caricamento)
     return (
@@ -125,7 +151,7 @@ export default function Elenco<T>({
     );
 
   return (
-    <div className="space-y-4">
+    <div ref={cima} className="scroll-mt-24 space-y-4">
       {(testo || tutte) && (
         <div className="flex flex-wrap items-center gap-3">
           {tutte && (
@@ -174,6 +200,7 @@ export default function Elenco<T>({
       )}
 
       {riepilogo && !pag.errore && !pag.attesa && pag.premi != null && riepilogo(pag.totale, pag.premi)}
+      {pagine.totale > DIMENSIONE && pagine.pagina <= Math.ceil(pagine.totale / DIMENSIONE) && comandi}
       {remoto && pag.errore ? (
         <p role="alert">Errore di caricamento. Riprova.</p>
       ) : remoto && pag.attesa ? (
@@ -202,7 +229,6 @@ export default function Elenco<T>({
                         <button
                           type="button"
                           onClick={() => {
-                            if (remoto) pag.vai(1);
                             setOrd(attiva ? (ord.su ? { i, su: false } : null) : { i, su: true });
                           }}
                           title="Ordina"
@@ -235,7 +261,7 @@ export default function Elenco<T>({
                             window.getSelection()?.toString()
                           )
                             return;
-                          naviga(a(r));
+                          naviga(a(r), { state: { elenco: loc.pathname + loc.search } });
                         }
                       : undefined
                   }
@@ -264,34 +290,7 @@ export default function Elenco<T>({
           </table>
         </div>
       )}
-      {remoto && (pag.pagine > 1 || pag.pagina > 1) && (
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <button
-            className="rounded-lg border bg-card px-3 py-2 disabled:opacity-40"
-            disabled={pag.pagina === 1}
-            onClick={() => pag.vai(pag.pagina - 1)}
-          >
-            Indietro
-          </button>
-          <span>
-            {pag.pagina} / {pag.pagine} · {pag.totale} righe
-          </span>
-          <button
-            className="rounded-lg border bg-card px-3 py-2 disabled:opacity-40"
-            disabled={pag.pagina >= pag.pagine}
-            onClick={() => pag.vai(pag.pagina + 1)}
-          >
-            Avanti
-          </button>
-        </div>
-      )}
-      {(!remoto || pag.pagine === 1) && visibili.length > 0 && (
-        <p className="text-[12px] text-muted-foreground">
-          {remoto || visibili.length === (righe?.length ?? 0)
-            ? `${visibili.length} righe`
-            : `${visibili.length} di ${righe?.length ?? 0} righe`}
-        </p>
-      )}
+      {comandi}
     </div>
   );
 }

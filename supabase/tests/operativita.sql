@@ -50,7 +50,7 @@ begin
     from generate_series(1,1001) i cross join gestiquot.polizze p where p.id=pol1;
   if (select premi from gestiquot.totali_produttori where id=c2) is distinct from 10010::numeric then raise exception 'totale 1001'; end if;
   if (gestiquot.agenda('polizze','30','prova-','{}',0)->>'totale')::int<>1001 then raise exception 'scadenze'; end if;
-  if jsonb_array_length(gestiquot.agenda('polizze','30','prova-','{}',33)->'righe')<>11 then raise exception 'pagina'; end if;
+  if jsonb_array_length(gestiquot.agenda('polizze','30','prova-','{}',20)->'righe')<>1 then raise exception 'pagina'; end if;
   perform * from gestiquot.totali_compagnie;
   perform * from gestiquot.elenco_clienti;
   perform * from gestiquot.elenco_sinistri;

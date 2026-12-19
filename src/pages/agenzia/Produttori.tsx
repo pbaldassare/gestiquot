@@ -10,7 +10,6 @@ import StatoPill from "@/components/StatoPill";
 import { Button } from "@/components/ui/button";
 import { percento } from "@/lib/formato";
 import { ibanValido, pulisciIban } from "@/lib/iban";
-import { useTabella } from "@/lib/useTabella";
 
 export interface Produttore {
   id: string;
@@ -33,14 +32,35 @@ export interface Produttore {
   note: string | null;
 }
 interface Riga extends Produttore {
-  clienti: { count: number }[];
-  polizze: { count: number }[];
+  numero_clienti: number;
+  numero_polizze: number;
 }
 
-const testi = ["nome", "codice", "codice_fiscale", "partita_iva", "email", "telefono", "indirizzo", "cap", "comune", "provincia", "numero_rui", "iban", "inizio_collaborazione", "note"] as const;
+const testi = [
+  "nome",
+  "codice",
+  "codice_fiscale",
+  "partita_iva",
+  "email",
+  "telefono",
+  "indirizzo",
+  "cap",
+  "comune",
+  "provincia",
+  "numero_rui",
+  "iban",
+  "inizio_collaborazione",
+  "note",
+] as const;
 
 /** Modulo dell'anagrafica produttore: nuovo (senza id) o modifica. */
-export function ModuloProduttore({ produttore, onChiudi }: { produttore: Partial<Produttore> | null; onChiudi: () => void }) {
+export function ModuloProduttore({
+  produttore,
+  onChiudi,
+}: {
+  produttore: Partial<Produttore> | null;
+  onChiudi: () => void;
+}) {
   const qc = useQueryClient();
   const iniziale: Valori | null = produttore && {
     ...Object.fromEntries(testi.map((k) => [k, produttore[k] ?? ""])),
@@ -54,12 +74,20 @@ export function ModuloProduttore({ produttore, onChiudi }: { produttore: Partial
     if (!oNull(v.nome)) throw new Error("Inserisci nome e cognome, o la ragione sociale.");
     if (pct != null && !(pct >= 0 && pct <= 100)) throw new Error("La percentuale deve stare tra 0 e 100.");
     if (iban && !ibanValido(iban)) throw new Error("L'IBAN non è valido.");
-    const riga = { ...Object.fromEntries(testi.map((k) => [k, oNull(v[k])])), iban: iban || null, provvigione_pct: pct, attivo: !!v.attivo };
+    const riga = {
+      ...Object.fromEntries(testi.map((k) => [k, oNull(v[k])])),
+      iban: iban || null,
+      provvigione_pct: pct,
+      attivo: !!v.attivo,
+    };
     const r = produttore?.id
       ? await supabase.from("produttori").update(riga).eq("id", produttore.id).select("id")
       : await supabase.from("produttori").insert(riga).select("id");
     if (r.error || !r.data?.length) throw new Error("Salvataggio non riuscito. Riprova.");
-    await Promise.all([qc.invalidateQueries({ queryKey: ["produttori"] }), qc.invalidateQueries({ queryKey: ["scheda-produttore"] })]);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["produttori"] }),
+      qc.invalidateQueries({ queryKey: ["scheda-produttore"] }),
+    ]);
   }
 
   return (
@@ -75,7 +103,12 @@ export function ModuloProduttore({ produttore, onChiudi }: { produttore: Partial
       campi={[
         { k: "nome", label: "Nome e cognome o ragione sociale" },
         { k: "codice", label: "Codice" },
-        { k: "provvigione_pct", label: "Percentuale di provvigione", tipo: "number", aiuto: "Quota del produttore sulle provvigioni, da 0 a 100." },
+        {
+          k: "provvigione_pct",
+          label: "Percentuale di provvigione",
+          tipo: "number",
+          aiuto: "Quota del produttore sulle provvigioni, da 0 a 100.",
+        },
         { k: "codice_fiscale", label: "Codice fiscale" },
         { k: "partita_iva", label: "Partita IVA" },
         { k: "numero_rui", label: "Numero di iscrizione al RUI" },
@@ -88,14 +121,18 @@ export function ModuloProduttore({ produttore, onChiudi }: { produttore: Partial
         { k: "iban", label: "IBAN per i pagamenti" },
         { k: "inizio_collaborazione", label: "Inizio collaborazione", tipo: "date" },
         { k: "note", label: "Note" },
-        { k: "attivo", label: "Produttore attivo", tipo: "spunta", aiuto: "Se non è attivo resta con il suo portafoglio e il suo storico." },
+        {
+          k: "attivo",
+          label: "Produttore attivo",
+          tipo: "spunta",
+          aiuto: "Se non è attivo resta con il suo portafoglio e il suo storico.",
+        },
       ]}
     />
   );
 }
 
 export default function Produttori() {
-  const q = useTabella<Riga>("produttori", "*, clienti(count), polizze(count)", { colonna: "nome" });
   const [nuovo, setNuovo] = useState(false);
 
   return (
@@ -105,10 +142,13 @@ export default function Produttori() {
           <Plus /> Nuovo produttore
         </Button>
       </PageHeader>
-      <Elenco
-        righe={q.data}
-        caricamento={q.isLoading}
-        errore={q.error}
+      <Elenco<Riga>
+        remoto={{
+          tabella: "produttori",
+          ordine: "nome",
+          colonne: ["nome", "", "provvigione_pct", "numero_clienti", "numero_polizze"],
+          filtri: [{ attivo: true }, { attivo: false }],
+        }}
         chiave={(r) => r.id}
         testo={(r) => [r.nome, r.codice, r.email, r.numero_rui].join(" ")}
         segnapostoCerca="Nome, codice, email…"
@@ -120,13 +160,34 @@ export default function Produttori() {
         ]}
         vuoto="Nessun produttore"
         colonne={[
-          { titolo: "Produttore", ordina: (r) => r.nome, cella: (r) => <Doppia su={<Collegamento a={`/produttori/${r.id}`}>{r.nome}</Collegamento>} giu={r.codice} /> },
+          {
+            titolo: "Produttore",
+            ordina: (r) => r.nome,
+            cella: (r) => <Doppia su={<Collegamento a={`/produttori/${r.id}`}>{r.nome}</Collegamento>} giu={r.codice} />,
+          },
           { titolo: "Contatti", cella: (r) => <Doppia su={r.telefono ?? "—"} giu={r.email} /> },
-          { titolo: "Percentuale", numero: true, ordina: (r) => r.provvigione_pct, cella: (r) => percento(r.provvigione_pct) },
-          { titolo: "Clienti", numero: true, ordina: (r) => r.clienti[0]?.count ?? 0, cella: (r) => r.clienti[0]?.count ?? 0 },
-          { titolo: "Polizze", numero: true, ordina: (r) => r.polizze[0]?.count ?? 0, cella: (r) => r.polizze[0]?.count ?? 0 },
-          { titolo: "Accesso", cella: (r) => (r.utente_id ? <StatoPill tono="info">Con account</StatoPill> : <StatoPill tono="neutro">Senza account</StatoPill>) },
-          { titolo: "Stato", cella: (r) => (r.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Non attivo</StatoPill>) },
+          {
+            titolo: "Percentuale",
+            numero: true,
+            ordina: (r) => r.provvigione_pct,
+            cella: (r) => percento(r.provvigione_pct),
+          },
+          { titolo: "Clienti", numero: true, ordina: (r) => r.numero_clienti, cella: (r) => r.numero_clienti },
+          { titolo: "Polizze", numero: true, ordina: (r) => r.numero_polizze, cella: (r) => r.numero_polizze },
+          {
+            titolo: "Accesso",
+            cella: (r) =>
+              r.utente_id ? (
+                <StatoPill tono="info">Con account</StatoPill>
+              ) : (
+                <StatoPill tono="neutro">Senza account</StatoPill>
+              ),
+          },
+          {
+            titolo: "Stato",
+            cella: (r) =>
+              r.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Non attivo</StatoPill>,
+          },
         ]}
       />
       <ModuloProduttore produttore={nuovo ? {} : null} onChiudi={() => setNuovo(false)} />

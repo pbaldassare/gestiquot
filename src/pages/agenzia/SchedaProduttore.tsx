@@ -1,5 +1,7 @@
+import { intervallo, leggiPagina, DIMENSIONE } from "@/lib/paginazione";
+import Paginazione from "@/components/Paginazione";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useSearchParams, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -26,28 +28,20 @@ interface Polizza {
   cliente: { denominazione: string } | null;
   ramo: { nome: string } | null;
 }
-function Pagine({ pagina, set, totale }: { pagina: number; set: (p: number) => void; totale: number }) {
-  return totale <= 40 ? null : (
-    <div className="flex items-center justify-between p-3 text-sm">
-      <Button disabled={!pagina} onClick={() => set(pagina - 1)}>
-        Indietro
-      </Button>
-      {pagina + 1} / {Math.ceil(totale / 40)}
-      <Button disabled={(pagina + 1) * 40 >= totale} onClick={() => set(pagina + 1)}>
-        Avanti
-      </Button>
-    </div>
-  );
-}
-
 export default function SchedaProduttore() {
   const { id } = useParams();
   const { profilo } = useAuth();
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
   const [modifica, setModifica] = useState(false);
 
-  const [pc, setPc] = useState(0);
-  const [pp, setPp] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const pc = leggiPagina(params.get("clienti"));
+  const pp = leggiPagina(params.get("polizze"));
+  function vai(k: string, n: number) {
+    const p = new URLSearchParams(params);
+    p.set(k, String(n));
+    setParams(p, { replace: true });
+  }
   const q = useQuery({
     queryKey: ["scheda-produttore", id, pc, pp],
     queryFn: async () => {
@@ -59,7 +53,7 @@ export default function SchedaProduttore() {
           .eq("produttore_id", id!)
           .order("denominazione")
           .order("id")
-          .range(pc * 40, pc * 40 + 39),
+          .range(...intervallo(pc)),
         supabase
           .from("polizze")
           .select("id, numero, scadenza, premio_lordo, cliente:clienti(denominazione), ramo:rami(nome)", { count: "exact" })
@@ -67,7 +61,7 @@ export default function SchedaProduttore() {
           .eq("stato", "attiva")
           .order("scadenza")
           .order("id")
-          .range(pp * 40, pp * 40 + 39),
+          .range(...intervallo(pp)),
         supabase.from("totali_produttori").select("premi,maturato,pagato").eq("id", id!).maybeSingle(),
       ]);
       const errore = p.error ?? c.error ?? pol.error ?? v.error;
@@ -96,12 +90,20 @@ export default function SchedaProduttore() {
         pillole={
           <>
             {p.attivo ? <StatoPill tono="ok">Attivo</StatoPill> : <StatoPill tono="neutro">Non attivo</StatoPill>}
-            {p.utente_id ? <StatoPill tono="info">Con account</StatoPill> : <StatoPill tono="neutro">Senza account</StatoPill>}
+            {p.utente_id ? (
+              <StatoPill tono="info">Con account</StatoPill>
+            ) : (
+              <StatoPill tono="neutro">Senza account</StatoPill>
+            )}
           </>
         }
         sotto={
           <>
-            {staff&&<Link className={collegamento} to={"/estratti-conto?tipo=produttori&id="+p.id}>Estratto conto</Link>}
+            {staff && (
+              <Link className={collegamento} to={"/estratti-conto?tipo=produttori&id=" + p.id}>
+                Estratto conto
+              </Link>
+            )}
             {p.codice && <span className="font-mono text-[13px]">{p.codice}</span>}
             <span>Provvigione: {percento(p.provvigione_pct)}</span>
           </>
@@ -130,7 +132,7 @@ export default function SchedaProduttore() {
                   ))}
                 </ul>
               )}
-              <Pagine pagina={pp} set={setPp} totale={np} />
+              {np > DIMENSIONE || pp > 1 ? <Paginazione pagina={pp} vai={(n) => vai("polizze", n)} totale={np} /> : null}
             </Sezione>
             <Sezione titolo="Clienti" conteggio={nc} piatta>
               {clienti.length === 0 ? (
@@ -147,7 +149,7 @@ export default function SchedaProduttore() {
                   ))}
                 </ul>
               )}
-              <Pagine pagina={pc} set={setPc} totale={nc} />
+              {nc > DIMENSIONE || pc > 1 ? <Paginazione pagina={pc} vai={(n) => vai("clienti", n)} totale={nc} /> : null}
             </Sezione>
           </>
         }

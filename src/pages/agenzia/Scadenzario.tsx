@@ -1,3 +1,5 @@
+import Paginazione from "@/components/Paginazione";
+import { intervallo } from "@/lib/paginazione";
 import AbbinaMovimento from "@/components/AbbinaMovimento";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -49,36 +51,40 @@ function Dettaglio({ r, utenti, chiudi }: { r: Riga; utenti: Opzione[]; chiudi: 
   const [persona, setPersona] = useState(r.incaricato ?? "");
   const [invio, setInvio] = useState(false);
   const conclusa = ["Rinnovato", "Perso"].includes(fase);
-  const [limite, setLimite] = useState(20);
+  const [pagina, setPagina] = useState(1);
   const storia = useQuery({
-    queryKey: ["storia", r.id, limite],
+    queryKey: ["storia", r.id, pagina],
     queryFn: async () => {
-      let q = supabase.from("diario").select("*").eq("polizza_id", r.polizza_id);
+      let q = supabase.from("diario").select("*", { count: "exact" }).eq("polizza_id", r.polizza_id);
       q = r.quietanza_id ? q.eq("quietanza_id", r.quietanza_id) : q.is("quietanza_id", null);
-      const { data, error } = await q.order("creato_il", { ascending: false }).limit(limite);
+      const { data, error, count } = await q
+        .order("creato_il", { ascending: false })
+        .order("id")
+        .range(...intervallo(pagina));
       if (error) throw error;
-      return data;
+      return { righe: data, totale: count ?? 0 };
     },
   });
   async function salva() {
     if (invio) return;
     if (fase === "Perso" && !nota.trim()) return void toast.error("Indica il motivo della perdita.");
     setInvio(true);
-    const { error } = await supabase
-      .from("diario")
-      .insert({
-        polizza_id: r.polizza_id,
-        quietanza_id: r.quietanza_id,
-        fase,
-        nota: nota.trim(),
-        richiamo: conclusa ? null : richiamo || null,
-        incaricato: persona || null,
-      });
+    const { error } = await supabase.from("diario").insert({
+      polizza_id: r.polizza_id,
+      quietanza_id: r.quietanza_id,
+      fase,
+      nota: nota.trim(),
+      richiamo: conclusa ? null : richiamo || null,
+      incaricato: persona || null,
+    });
     if (error) {
       setInvio(false);
       return void toast.error("Salvataggio non riuscito. Controlla i dati e riprova.");
     }
-    await Promise.all([qc.invalidateQueries({ queryKey: ["scadenze"] }), qc.invalidateQueries({ queryKey: ["storia", r.id] })]);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["scadenze"] }),
+      qc.invalidateQueries({ queryKey: ["storia", r.id] }),
+    ]);
     toast.success("Attività registrata");
     chiudi();
   }
@@ -174,7 +180,9 @@ function Dettaglio({ r, utenti, chiudi }: { r: Riga; utenti: Opzione[]; chiudi: 
               onChange={(e) => setNota(e.target.value)}
             />
           </label>
-          <p className="text-xs text-muted-foreground">Il diario registra il contatto. Incassi e contratti restano invariati.</p>
+          <p className="text-xs text-muted-foreground">
+            Il diario registra il contatto. Incassi e contratti restano invariati.
+          </p>
           <Button disabled={invio}>{invio ? "Salvataggio…" : "Registra attività"}</Button>
         </form>
         <h3 className="mt-7 mb-3 font-semibold">Storico attività</h3>
@@ -182,12 +190,13 @@ function Dettaglio({ r, utenti, chiudi }: { r: Riga; utenti: Opzione[]; chiudi: 
           ? "Storico non disponibile"
           : storia.isLoading
             ? "Caricamento…"
-            : !storia.data?.length
+            : !storia.data?.righe.length
               ? "Nessuna attività registrata"
-              : storia.data.map((x) => (
+              : storia.data.righe.map((x) => (
                   <div key={x.id} className="border-t py-3 text-sm">
                     <p className="text-xs text-muted-foreground">
-                      {new Date(x.creato_il).toLocaleString("it-IT")} · {utenti.find((u) => u.id === x.autore)?.nome ?? "Ufficio"}
+                      {new Date(x.creato_il).toLocaleString("it-IT")} ·{" "}
+                      {utenti.find((u) => u.id === x.autore)?.nome ?? "Ufficio"}
                     </p>
                     <b>{x.fase}</b>
                     {x.richiamo && " · Richiamo " + data(x.richiamo)}
@@ -195,9 +204,7 @@ function Dettaglio({ r, utenti, chiudi }: { r: Riga; utenti: Opzione[]; chiudi: 
                     <p className="whitespace-pre-wrap break-words">{x.nota}</p>
                   </div>
                 ))}
-        {storia.data?.length === limite && limite < 1000 && (
-          <Button onClick={() => setLimite(limite + 20)}>Mostra altre attività</Button>
-        )}
+        {storia.data && <Paginazione pagina={pagina} totale={storia.data.totale} vai={setPagina} />}
       </SheetContent>
     </Sheet>
   );
@@ -209,16 +216,25 @@ export default function Scadenzario() {
 export function Insoluti() {
   return <Lista rate />;
 }
-function Lista({ rate }: { rate: boolean }) {
+export function Preventivi() {
+  return <Lista rate={false} preventivi />;
+}
+function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boolean }) {
   const { profilo } = useAuth();
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
   const [params, setParams] = useSearchParams();
-  const [incasso,setIncasso]=useState<Riga|null>(null);
+  const [incasso, setIncasso] = useState<Riga | null>(null);
   const [aperta, setAperta] = useState<Riga | null>(null);
   const [testo, setTesto] = useState(params.get("q") ?? "");
   const fasi = rate ? recuperi : rinnovi;
   const categorie = ["7", "15", "30", "60", "90", "ritardo", ...(staff ? ["richiami"] : []), "tutte"];
-  const periodo = categorie.includes(params.get("giorni") ?? "") ? params.get("giorni")! : rate ? "ritardo" : "30";
+  const periodo = categorie.includes(params.get("giorni") ?? "")
+    ? params.get("giorni")!
+    : preventivi
+      ? "tutte"
+      : rate
+        ? "ritardo"
+        : "30";
   const pagina = Math.max(0, Math.min(100000, Number.parseInt(params.get("pagina") ?? "") || 0));
   const filtri = Object.fromEntries(
     ["compagnia", "produttore", "ramo", ...(staff ? ["fase", "incaricato"] : [])]
@@ -232,6 +248,7 @@ function Lista({ rate }: { rate: boolean }) {
     else p.delete(k);
     setParams(p, { replace: true });
   }
+  if (preventivi) filtri.fase = "Preventivo inviato";
   const compagnie = useTabella<{ id: string; ragione_sociale: string }>("compagnie", "id,ragione_sociale", {
     colonna: "ragione_sociale",
   });
@@ -284,9 +301,13 @@ function Lista({ rate }: { rate: boolean }) {
   return (
     <>
       <PageHeader
-        titolo={rate ? "Rate e insoluti" : "Scadenzario"}
+        titolo={preventivi ? "Preventivi inviati" : rate ? "Rate e insoluti" : "Scadenzario"}
         sottotitolo={
-          rate ? "Quietanze ancora da incassare, ordinate per data di inizio rata" : "Rinnovi ordinati per scadenza della polizza"
+          preventivi
+            ? "Rinnovi in fase «Preventivo inviato». Premi e scadenze si riferiscono alla polizza in essere."
+            : rate
+              ? "Quietanze ancora da incassare, ordinate per data di inizio rata"
+              : "Rinnovi ordinati per scadenza della polizza"
         }
       >
         {d && (
@@ -340,11 +361,19 @@ function Lista({ rate }: { rate: boolean }) {
           />
           <Button>Cerca</Button>
         </div>
-        {filtro("compagnia", "Tutte le compagnie", compagnie.data?.map((x) => ({ id: x.id, nome: x.ragione_sociale })) ?? [])}
+        {filtro(
+          "compagnia",
+          "Tutte le compagnie",
+          compagnie.data?.map((x) => ({ id: x.id, nome: x.ragione_sociale })) ?? [],
+        )}
         {filtro("ramo", "Tutti i rami", rami.data ?? [])}
         {staff &&
-          filtro("produttore", "Tutti i produttori", [{ id: "diretto", nome: "Diretto agenzia" }, ...(produttori.data ?? [])])}
+          filtro("produttore", "Tutti i produttori", [
+            { id: "diretto", nome: "Diretto agenzia" },
+            ...(produttori.data ?? []),
+          ])}
         {staff &&
+          !preventivi &&
           filtro(
             "fase",
             "Tutti gli stati",
@@ -366,10 +395,17 @@ function Lista({ rate }: { rate: boolean }) {
       <Elenco<Riga>
         largo
         righe={d?.righe}
+        paginazione={{ pagina: pagina + 1, totale: d?.totale ?? 0, vai: (n) => cambia("pagina", String(n - 1)) }}
         errore={q.error}
         caricamento={q.isLoading}
         chiave={(r) => r.id}
-        vuoto={rate ? "Nessuna rata per questi filtri" : "Nessuna polizza per questi filtri"}
+        vuoto={
+          preventivi
+            ? "Nessun rinnovo in fase «Preventivo inviato» per questi filtri"
+            : rate
+              ? "Nessuna rata per questi filtri"
+              : "Nessuna polizza per questi filtri"
+        }
         colonne={[
           {
             titolo: "Scadenza",
@@ -388,7 +424,9 @@ function Lista({ rate }: { rate: boolean }) {
             titolo: "Cliente",
             cella: (r) => (
               <Doppia
-                su={r.cliente.id ? <Collegamento a={"/clienti/" + r.cliente.id}>{r.cliente.denominazione}</Collegamento> : "—"}
+                su={
+                  r.cliente.id ? <Collegamento a={"/clienti/" + r.cliente.id}>{r.cliente.denominazione}</Collegamento> : "—"
+                }
                 giu={r.produttore.nome ?? "Diretto agenzia"}
               />
             ),
@@ -424,31 +462,25 @@ function Lista({ rate }: { rate: boolean }) {
                 {
                   titolo: "Azioni",
                   cella: (r: Riga) => (
-                    <div className="flex gap-2">{rate&&<Button onClick={()=>setIncasso(r)}>Incassa</Button>}<Button variant="outline" onClick={() => setAperta(r)}>
-                      Gestisci
-                    </Button></div>
+                    <div className="flex gap-2">
+                      {rate && <Button onClick={() => setIncasso(r)}>Incassa</Button>}
+                      <Button variant="outline" onClick={() => setAperta(r)}>
+                        Gestisci
+                      </Button>
+                    </div>
                   ),
                 },
               ]
             : []),
         ]}
       />
-      {((d?.totale ?? 0) > 30 || pagina > 0) && (
-        <div className="mt-3 flex items-center justify-between text-sm">
-          <Button variant="outline" disabled={!pagina} onClick={() => cambia("pagina", String(pagina - 1))}>
-            Indietro
-          </Button>
-          {pagina + 1} / {Math.max(1, Math.ceil((d?.totale ?? 0) / 30))}
-          <Button
-            variant="outline"
-            disabled={(pagina + 1) * 30 >= (d?.totale ?? 0)}
-            onClick={() => cambia("pagina", String(pagina + 1))}
-          >
-            Avanti
-          </Button>
-        </div>
+      {staff && incasso && (
+        <AbbinaMovimento
+          movimento={null}
+          manuale={{ cliente: incasso.cliente, rata: incasso.id }}
+          onChiudi={() => setIncasso(null)}
+        />
       )}
-      {staff&&incasso&&<AbbinaMovimento movimento={null} manuale={{cliente:incasso.cliente,rata:incasso.id}} onChiudi={()=>setIncasso(null)}/>}
       {staff && aperta && <Dettaglio r={aperta} utenti={utenti} chiudi={() => setAperta(null)} />}
     </>
   );

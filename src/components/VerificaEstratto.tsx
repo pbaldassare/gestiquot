@@ -1,3 +1,5 @@
+import Paginazione from "@/components/Paginazione";
+import { intervallo } from "@/lib/paginazione";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,20 +18,22 @@ export default function VerificaEstratto({ r, tipo, chiudi }: Props) {
   const [invio, setInvio] = useState(false);
   const [errore, setErrore] = useState("");
   const chiave = { tipo, soggetto: r.soggetto, sezione: r.sezione, quietanza_id: r.chiave };
+  const [pagina, setPagina] = useState(1);
   const storico = useQuery({
-    queryKey: ["storico-verifiche", chiave],
+    queryKey: ["storico-verifiche", chiave, pagina],
     gcTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from("verifiche_estratto")
-        .select("revisione,creato_il,operatore,esito,nota,avviso")
+        .select("revisione,creato_il,operatore,esito,nota,avviso", { count: "exact" })
         .match(chiave)
-        .order("revisione", { ascending: false });
+        .order("revisione", { ascending: false })
+        .range(...intervallo(pagina));
       if (error) throw error;
-      return data;
+      return { righe: data, totale: count ?? 0 };
     },
   });
-  const cambiato = storico.data && (storico.data[0]?.revisione ?? 0) !== r.revisione;
+  const cambiato = storico.data && storico.data.totale !== r.revisione;
   const valido = !!nota.trim() && !!r.dati && !cambiato && storico.isSuccess && !invio;
   async function salva() {
     if (
@@ -161,8 +165,8 @@ export default function VerificaEstratto({ r, tipo, chiudi }: Props) {
             </button>
           </p>
         )}
-        {storico.data?.length === 0 && <p className="text-sm text-muted-foreground">Nessuna verifica registrata.</p>}
-        {storico.data?.map((v) => (
+        {storico.data?.totale === 0 && <p className="text-sm text-muted-foreground">Nessuna verifica registrata.</p>}
+        {storico.data?.righe.map((v) => (
           <div className="border-t py-3 text-sm" key={v.revisione}>
             <b>{v.esito}</b> · {v.operatore}
             <p className="text-xs text-muted-foreground">
@@ -171,6 +175,7 @@ export default function VerificaEstratto({ r, tipo, chiudi }: Props) {
             <p className="mt-1 whitespace-pre-wrap break-words">{v.nota}</p>
           </div>
         ))}
+        {storico.data && <Paginazione pagina={pagina} totale={storico.data.totale} vai={setPagina} />}
       </SheetContent>
     </Sheet>
   );

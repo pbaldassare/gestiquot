@@ -1,5 +1,8 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Paginazione from "@/components/Paginazione";
+import { useSearchParams } from "react-router-dom";
+import { usePagina } from "@/lib/usePagina";
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Loader2, LogIn, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
@@ -38,7 +41,11 @@ function valida(b: Bozza) {
 
 export default function Agenzie() {
   const qc = useQueryClient();
-  const [cerca, setCerca] = useState("");
+  const [params, setParams] = useSearchParams();
+  const cerca = params.get("q") ?? "";
+  function setCerca(v: string) {
+    setParams(v ? { q: v } : {}, { replace: true });
+  }
   const [bozza, setBozza] = useState<Bozza | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [invito, setInvito] = useState<Invito | null>(null);
@@ -54,21 +61,10 @@ export default function Agenzie() {
     }
   }
 
-  const { data: agenzie, isLoading, error } = useQuery({
-    queryKey: ["agenzie"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("agenzie").select("*").order("nome");
-      if (error) throw error;
-      return data as Agenzia[];
-    },
-  });
-
-  const filtrate = useMemo(() => {
-    const q = cerca.trim().toLowerCase();
-    if (!q) return agenzie ?? [];
-    return (agenzie ?? []).filter((a) => [a.nome, a.partita_iva, a.email].some((v) => v?.toLowerCase().includes(q)));
-  }, [agenzie, cerca]);
-
+  const pag = usePagina<Agenzia>({ tabella: "agenzie", ordine: "nome", colonne: [], filtri: [] }, null);
+  const filtrate = pag.righe ?? [];
+  const isLoading = pag.attesa,
+    error = pag.errore;
   const salva = useMutation({
     mutationFn: async (b: Bozza): Promise<Invito | null> => {
       if (!b.id) {
@@ -85,7 +81,12 @@ export default function Agenzie() {
       }
       const { error } = await supabase
         .from("agenzie")
-        .update({ nome: b.nome.trim(), partita_iva: b.partita_iva.trim() || null, email: b.email.trim() || null, attiva: b.attiva })
+        .update({
+          nome: b.nome.trim(),
+          partita_iva: b.partita_iva.trim() || null,
+          email: b.email.trim() || null,
+          attiva: b.attiva,
+        })
         .eq("id", b.id);
       if (error) throw new Error("Salvataggio non riuscito. Controlla la connessione e riprova.");
       if (!b.admin_email.trim()) return null;
@@ -131,7 +132,13 @@ export default function Agenzie() {
         <label className="relative w-full sm:w-72">
           <span className="sr-only">Cerca agenzia</span>
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" placeholder="Cerca agenzia…" value={cerca} onChange={(e) => setCerca(e.target.value)} className="pl-10" />
+          <Input
+            type="search"
+            placeholder="Cerca agenzia…"
+            value={cerca}
+            onChange={(e) => setCerca(e.target.value)}
+            className="pl-10"
+          />
         </label>
         <Button className="h-10 px-5" onClick={() => apri()}>
           <Plus /> Nuova agenzia
@@ -144,7 +151,8 @@ export default function Agenzie() {
         </p>
       ) : error ? (
         <p role="alert" className="text-sm text-destructive">
-          Impossibile caricare le agenzie. Ricarica la pagina; se il problema resta, controlla che lo schema gestiquot sia esposto nelle API.
+          Impossibile caricare le agenzie. Ricarica la pagina; se il problema resta, controlla che lo schema gestiquot sia
+          esposto nelle API.
         </p>
       ) : filtrate.length === 0 ? (
         <div className="rounded-xl border bg-card px-6 py-10 text-center">
@@ -156,7 +164,10 @@ export default function Agenzie() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filtrate.map((a) => (
-            <li key={a.id} className="flex items-stretch overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40">
+            <li
+              key={a.id}
+              className="flex items-stretch overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40"
+            >
               <button
                 onClick={() => apri(a)}
                 className="flex min-w-0 flex-1 items-center gap-4 px-4 py-4 text-left focus-visible:bg-muted/60 focus-visible:outline-none"
@@ -189,7 +200,11 @@ export default function Agenzie() {
                   aria-label={`Entra come ${a.nome}`}
                   className="flex w-[72px] shrink-0 flex-col items-center justify-center gap-1 border-l text-[12px] font-medium text-primary hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none disabled:opacity-60"
                 >
-                  {entrando === a.id ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <LogIn className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+                  {entrando === a.id ? (
+                    <Loader2 className="h-[18px] w-[18px] animate-spin" />
+                  ) : (
+                    <LogIn className="h-[18px] w-[18px]" strokeWidth={1.5} />
+                  )}
                   Entra
                 </button>
               )}
@@ -197,6 +212,7 @@ export default function Agenzie() {
           ))}
         </ul>
       )}
+      {!error && !isLoading && <Paginazione {...pag} />}
 
       <Sheet open={!!bozza} onOpenChange={(o) => !o && setBozza(null)}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
@@ -221,7 +237,12 @@ export default function Agenzie() {
           {bozza && !invito && (
             <form onSubmit={invia} className="mt-6 space-y-5" noValidate>
               <Campo id="nome" label="Nome agenzia">
-                <Input id="nome" value={bozza.nome} onChange={(e) => setBozza({ ...bozza, nome: e.target.value })} autoFocus />
+                <Input
+                  id="nome"
+                  value={bozza.nome}
+                  onChange={(e) => setBozza({ ...bozza, nome: e.target.value })}
+                  autoFocus
+                />
               </Campo>
               <Campo id="piva" label="Partita IVA">
                 <Input
@@ -234,7 +255,12 @@ export default function Agenzie() {
                 />
               </Campo>
               <Campo id="email" label="Email">
-                <Input id="email" type="email" value={bozza.email} onChange={(e) => setBozza({ ...bozza, email: e.target.value })} />
+                <Input
+                  id="email"
+                  type="email"
+                  value={bozza.email}
+                  onChange={(e) => setBozza({ ...bozza, email: e.target.value })}
+                />
               </Campo>
 
               <fieldset className="space-y-5 border-t pt-5">
@@ -256,7 +282,11 @@ export default function Agenzie() {
                   />
                 </Campo>
                 <Campo id="admin-nome" label="Nome e cognome">
-                  <Input id="admin-nome" value={bozza.admin_nome} onChange={(e) => setBozza({ ...bozza, admin_nome: e.target.value })} />
+                  <Input
+                    id="admin-nome"
+                    value={bozza.admin_nome}
+                    onChange={(e) => setBozza({ ...bozza, admin_nome: e.target.value })}
+                  />
                 </Campo>
               </fieldset>
 
@@ -301,4 +331,3 @@ export default function Agenzie() {
     </>
   );
 }
-

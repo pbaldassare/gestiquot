@@ -1,3 +1,5 @@
+import Paginazione, { useNumeroPagina } from "@/components/Paginazione";
+import { intervallo, DIMENSIONE } from "@/lib/paginazione";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import DocumentiSinistro from "@/components/DocumentiSinistro";
@@ -38,8 +40,9 @@ interface Evento {
 export default function SchedaSinistro() {
   const { id } = useParams();
 
+  const cronologia = useNumeroPagina("cronologia");
   const q = useQuery({
-    queryKey: ["scheda-sinistro", id],
+    queryKey: ["scheda-sinistro", id, cronologia.pagina],
     queryFn: async () => {
       const [s, e] = await Promise.all([
         supabase
@@ -49,28 +52,31 @@ export default function SchedaSinistro() {
           )
           .eq("id", id!)
           .maybeSingle(),
-        supabase.from("sinistri_eventi").select("id, data, descrizione").eq("sinistro_id", id!).order("data").order("id"),
+        supabase
+          .from("sinistri_eventi")
+          .select("id, data, descrizione", { count: "exact" })
+          .eq("sinistro_id", id!)
+          .order("data")
+          .order("id")
+          .range(...intervallo(cronologia.pagina)),
       ]);
       const errore = s.error ?? e.error;
       if (errore) throw errore;
-      return s.data ? { sinistro: s.data as unknown as Sinistro, eventi: (e.data ?? []) as Evento[] } : null;
+      return s.data
+        ? { sinistro: s.data as unknown as Sinistro, eventi: (e.data ?? []) as Evento[], totale: e.count ?? 0 }
+        : null;
     },
   });
 
   if (!q.data) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Sinistro non trovato" />;
-  const { sinistro: s, eventi } = q.data;
+  const { sinistro: s, eventi, totale } = q.data;
   const st = stato(statiSinistro, s.stato);
   const p = s.polizza;
   const giorniDenuncia = Math.round((Date.parse(s.data_denuncia) - Date.parse(s.data_accadimento)) / 86_400_000);
 
   return (
     <>
-      <Percorso
-        tappe={[
-          { label: "Sinistri", a: "/sinistri" },
-          { label: `Sinistro ${s.numero}` },
-        ]}
-      />
+      <Percorso tappe={[{ label: "Sinistri", a: "/sinistri" }, { label: `Sinistro ${s.numero}` }]} />
       <Testata
         titolo={s.numero}
         mono
@@ -110,7 +116,7 @@ export default function SchedaSinistro() {
               )}
             </Sezione>
 
-            <Sezione titolo="Cronologia" conteggio={eventi.length}>
+            <Sezione titolo="Cronologia" conteggio={totale}>
               {eventi.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nessun evento registrato.</p>
               ) : (
@@ -119,7 +125,7 @@ export default function SchedaSinistro() {
                     <li key={e.id} className="relative">
                       <span
                         aria-hidden
-                        className={`absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-card ${i === eventi.length - 1 ? "bg-primary" : "bg-muted-foreground/40"}`}
+                        className={`absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-card ${i === eventi.length - 1 && cronologia.pagina * DIMENSIONE >= totale ? "bg-primary" : "bg-muted-foreground/40"}`}
                       />
                       <p className="text-[12px] tabular-nums text-muted-foreground">{data(e.data)}</p>
                       <p className="text-[14px]">{e.descrizione}</p>
@@ -127,10 +133,11 @@ export default function SchedaSinistro() {
                   ))}
                 </ol>
               )}
+              {(totale > DIMENSIONE || cronologia.pagina > 1) && <Paginazione {...cronologia} totale={totale} />}
             </Sezione>
 
             <Sezione titolo="Documenti">
-              <DocumentiSinistro id={s.id}/>
+              <DocumentiSinistro id={s.id} />
             </Sezione>
           </>
         }
@@ -141,7 +148,10 @@ export default function SchedaSinistro() {
                 colonne={1}
                 voci={[
                   { label: "Riserva", valore: euro(s.riserva) },
-                  { label: "Liquidato", valore: s.liquidato > 0 ? <span className="font-semibold">{euro(s.liquidato)}</span> : euro(0) },
+                  {
+                    label: "Liquidato",
+                    valore: s.liquidato > 0 ? <span className="font-semibold">{euro(s.liquidato)}</span> : euro(0),
+                  },
                 ]}
               />
             </Sezione>
@@ -150,11 +160,23 @@ export default function SchedaSinistro() {
                 <Dati
                   colonne={1}
                   voci={[
-                    { label: "Numero", valore: <Collegamento a={`/polizze/${p.id}`} mono>{p.numero}</Collegamento> },
+                    {
+                      label: "Numero",
+                      valore: (
+                        <Collegamento a={`/polizze/${p.id}`} mono>
+                          {p.numero}
+                        </Collegamento>
+                      ),
+                    },
                     { label: "Ramo e compagnia", valore: `${p.ramo?.nome ?? "—"} · ${p.compagnia?.ragione_sociale ?? "—"}` },
                     { label: "Periodo", valore: `${data(p.decorrenza)} – ${data(p.scadenza)}` },
                     ...(p.targa ? [{ label: "Targa", valore: p.targa, mono: true }] : []),
-                    { label: "Stato", valore: <StatoPill tono={stato(statiPolizza, p.stato).tono}>{stato(statiPolizza, p.stato).label}</StatoPill> },
+                    {
+                      label: "Stato",
+                      valore: (
+                        <StatoPill tono={stato(statiPolizza, p.stato).tono}>{stato(statiPolizza, p.stato).label}</StatoPill>
+                      ),
+                    },
                   ]}
                 />
               </Sezione>
@@ -164,11 +186,17 @@ export default function SchedaSinistro() {
                 <Dati
                   colonne={1}
                   voci={[
-                    { label: "Nome", valore: <Collegamento a={`/clienti/${p.cliente.id}`}>{p.cliente.denominazione}</Collegamento> },
+                    {
+                      label: "Nome",
+                      valore: <Collegamento a={`/clienti/${p.cliente.id}`}>{p.cliente.denominazione}</Collegamento>,
+                    },
                     {
                       label: "Telefono",
                       valore: p.cliente.telefono ? (
-                        <a className="text-primary underline-offset-4 hover:underline" href={`tel:${p.cliente.telefono.replace(/\s/g, "")}`}>
+                        <a
+                          className="text-primary underline-offset-4 hover:underline"
+                          href={`tel:${p.cliente.telefono.replace(/\s/g, "")}`}
+                        >
                           {p.cliente.telefono}
                         </a>
                       ) : (

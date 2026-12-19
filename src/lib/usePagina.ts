@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
+import { intervallo, leggiPagina, numeroPagine } from "./paginazione";
 import { supabase } from "./supabase";
 
 type Filtro = Record<string, string | boolean | number>;
@@ -14,7 +15,6 @@ export interface Pagina {
   iniziale?: number;
   riepilogoPolizze?: boolean;
 }
-const dimensione = 40;
 
 export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: boolean } | null) {
   const [params, setParams] = useSearchParams();
@@ -24,7 +24,7 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
     const t = setTimeout(() => setTesto(raw), 250);
     return () => clearTimeout(t);
   }, [raw]);
-  const pagina = Math.max(1, Math.min(1000000, parseInt(params.get("pagina") ?? "") || 1));
+  const pagina = leggiPagina(params.get("pagina"));
   const stato = params.has("stato") ? Number(params.get("stato")) : (config?.iniziale ?? 0);
   const filtro = config?.filtri[stato - 1] ?? {};
   const nome = config?.tabella;
@@ -39,7 +39,7 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
   }
   const numeri = useQuery({
     queryKey: [nome, "conteggi", base, testo, config?.filtri],
-    enabled: !!config && !config.riepilogoPolizze,
+    enabled: !!config?.filtri.length && !config.riepilogoPolizze,
     queryFn: () =>
       Promise.all(
         [{}, ...config!.filtri].map(async (f) => {
@@ -79,11 +79,16 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
         );
         return { righe: data.righe as T[], totale: Number(data.totale), premi: Number(data.premi), conteggi };
       }
-      const inizio = (pagina - 1) * dimensione;
+      const limiti = intervallo(pagina);
       const { data, count, error } = await query(false, filtro)
         .order(ord ? config!.colonne[ord.i]! : config!.ordine, { ascending: ord ? ord.su : !config!.discendente })
         .order("id")
-        .range(inizio, inizio + dimensione - 1);
+        .range(...limiti);
+      if (error?.code === "PGRST103" && pagina > 1) {
+        const aggiornato = await query(true, filtro);
+        if (aggiornato.error) throw aggiornato.error;
+        return { righe: [] as T[], totale: aggiornato.count ?? 0 };
+      }
       if (error) throw error;
       return { righe: data as unknown as T[], totale: count ?? 0 };
     },
@@ -98,7 +103,7 @@ export function usePagina<T>(config: Pagina | undefined, ord: { i: number; su: b
     pagina,
     vai,
     totale,
-    pagine: Math.max(1, Math.ceil(totale / dimensione)),
+    pagine: numeroPagine(totale),
     righe: righe.data?.righe,
     numeri: righe.data?.conteggi ?? numeri.data,
     premi: righe.data?.premi,

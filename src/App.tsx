@@ -1,6 +1,6 @@
 import EstrattiConto from "@/pages/agenzia/EstrattiConto";
 import PrimaNota from "@/pages/agenzia/PrimaNota";
-import Scadenzario, { Insoluti } from "@/pages/agenzia/Scadenzario";
+import Scadenzario, { Insoluti, Preventivi } from "@/pages/agenzia/Scadenzario";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -41,6 +41,7 @@ const pagine: Record<string, () => JSX.Element> = {
   "/panoramica": Panoramica,
   "/produttori": Produttori,
   "/utenti": Utenti,
+  "/preventivi": Preventivi,
   "/scadenzario": Scadenzario,
   "/insoluti": Insoluti,
   "/polizze": Polizze,

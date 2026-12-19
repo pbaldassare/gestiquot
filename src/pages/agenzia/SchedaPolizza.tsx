@@ -1,3 +1,5 @@
+import Paginazione, { useNumeroPagina } from "@/components/Paginazione";
+import { intervallo, DIMENSIONE } from "@/lib/paginazione";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
@@ -37,7 +39,7 @@ interface Collegata {
   sostituisce_id: string | null;
 }
 interface Quietanza {
-  acconto:number;
+  acconto: number;
   id: string;
   numero_rata: number;
   dal: string;
@@ -47,12 +49,7 @@ interface Quietanza {
   data_incasso: string | null;
   movimenti_quietanze: { movimento: { data_operazione: string; conto: { nome: string } | null } | null }[];
 }
-interface Provvigione {
-  importo_compagnia: number | null; // null per il produttore
-  importo_produttore: number;
-  percentuale_produttore: number | null;
-  stato_produttore: string;
-}
+
 interface Sinistro {
   id: string;
   numero: string;
@@ -83,12 +80,16 @@ export default function SchedaPolizza() {
   const { profilo } = useAuth();
   const staff = profilo?.ruolo === "admin_agenzia" || profilo?.ruolo === "ufficio";
 
+  const rate = useNumeroPagina("rate"),
+    pratiche = useNumeroPagina("sinistri");
   const q = useQuery({
-    queryKey: ["scheda-polizza", id],
+    queryKey: ["scheda-polizza", id, rate.pagina, pratiche.pagina],
     queryFn: async () => {
       const p = await supabase
         .from("polizze")
-        .select("*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:produttori(nome)")
+        .select(
+          "*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:produttori(nome)",
+        )
         .eq("id", id!)
         .maybeSingle();
       if (p.error) throw p.error;
@@ -100,18 +101,36 @@ export default function SchedaPolizza() {
       if (pol.sostituisce_id) legami.push(`id.eq.${pol.sostituisce_id}`);
 
       const [col, qt, si, so, st, pv] = await Promise.all([
-        supabase.from("polizze").select("id, numero, stato, decorrenza, scadenza, rinnova_id, sostituisce_id").or(legami.join(",")),
+        supabase
+          .from("polizze")
+          .select("id, numero, stato, decorrenza, scadenza, rinnova_id, sostituisce_id")
+          .or(legami.join(",")),
         supabase
           .from("quietanze")
           .select(
             "id, numero_rata, dal, al, premio_lordo, acconto, stato, data_incasso, movimenti_quietanze(movimento:movimenti_bancari(data_operazione, conto:conti_correnti(nome)))",
+            { count: "exact" },
           )
           .eq("polizza_id", pol.id)
-          .order("numero_rata"),
-        supabase.from("sinistri").select("id, numero, tipo, stato, data_accadimento, riserva, liquidato").eq("polizza_id", pol.id).order("data_accadimento", { ascending: false }),
-        supabase.from("sospensioni").select("id, data_sospensione, data_riattivazione, motivo, quietanze_congelate").eq("polizza_id", pol.id),
-        supabase.from("storni").select("id, data, causale, motivo, importo_rimborsato, gia_incassata").eq("polizza_id", pol.id),
-        supabase.from("provvigioni_polizza").select("importo_compagnia, importo_produttore, percentuale_produttore, stato_produttore").eq("polizza_id", pol.id),
+          .order("numero_rata")
+          .order("id")
+          .range(...intervallo(rate.pagina)),
+        supabase
+          .from("sinistri")
+          .select("id, numero, tipo, stato, data_accadimento, riserva, liquidato", { count: "exact" })
+          .eq("polizza_id", pol.id)
+          .order("data_accadimento", { ascending: false })
+          .order("id")
+          .range(...intervallo(pratiche.pagina)),
+        supabase
+          .from("sospensioni")
+          .select("id, data_sospensione, data_riattivazione, motivo, quietanze_congelate")
+          .eq("polizza_id", pol.id),
+        supabase
+          .from("storni")
+          .select("id, data, causale, motivo, importo_rimborsato, gia_incassata")
+          .eq("polizza_id", pol.id),
+        supabase.rpc("riepilogo_polizza", { p_polizza: pol.id }),
       ]);
       const errore = col.error ?? qt.error ?? si.error ?? so.error ?? st.error ?? pv.error;
       if (errore) throw errore;
@@ -126,33 +145,52 @@ export default function SchedaPolizza() {
         sinistri: (si.data ?? []) as Sinistro[],
         sospensioni: (so.data ?? []) as unknown as Sospensione[],
         storni: (st.data ?? []) as Storno[],
-        provvigioni: (pv.data ?? []) as Provvigione[],
+        totali: pv.data as {
+          incassato: number;
+          residuo: number;
+          numero: number;
+          compagnia: number;
+          produttore: number;
+          pagato: number;
+          percentuale: number | null;
+        },
+        nq: qt.count ?? 0,
+        ns: si.count ?? 0,
       };
     },
   });
 
   if (!q.data) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Polizza non trovata" />;
-  const { polizza: p, precedente, successiva, sostituita, sostituitaDa, quietanze, sinistri, sospensioni, storni, provvigioni } = q.data;
+  const {
+    polizza: p,
+    precedente,
+    successiva,
+    sostituita,
+    sostituitaDa,
+    quietanze,
+    sinistri,
+    sospensioni,
+    storni,
+    totali,
+    nq,
+    ns,
+  } = q.data;
   const s = stato(statiPolizza, p.stato);
-  const incassato = quietanze.reduce((t,x)=>t+Number(x.stato==="incassata"?x.premio_lordo:x.acconto),0);
-  const daIncassare=quietanze.filter(x=>x.stato==="da_incassare").reduce((t,x)=>t+x.premio_lordo-x.acconto,0);
+  const { incassato, residuo: daIncassare } = totali;
   const portafoglio = sospensioni.length + storni.length + (sostituita ? 1 : 0) + (sostituitaDa ? 1 : 0);
 
   return (
     <>
-      <Percorso
-        tappe={[
-          { label: "Polizze", a: "/polizze" },
-          { label: `Polizza ${p.numero}` },
-        ]}
-      />
+      <Percorso tappe={[{ label: "Polizze", a: "/polizze" }, { label: `Polizza ${p.numero}` }]} />
       <Testata
         titolo={p.numero}
         mono
         pillole={
           <>
             <StatoPill tono={s.tono}>{s.label}</StatoPill>
-            <StatoPill tono={p.tipo === "rinnovo" ? "info" : "neutro"}>{p.tipo === "rinnovo" ? "Rinnovo" : "Nuova"}</StatoPill>
+            <StatoPill tono={p.tipo === "rinnovo" ? "info" : "neutro"}>
+              {p.tipo === "rinnovo" ? "Rinnovo" : "Nuova"}
+            </StatoPill>
           </>
         }
         sotto={
@@ -173,7 +211,14 @@ export default function SchedaPolizza() {
             <Sezione titolo="Dati della polizza">
               <Dati
                 voci={[
-                  { label: "Contraente", valore: p.cliente ? <Collegamento a={`/clienti/${p.cliente.id}`}>{p.cliente.denominazione}</Collegamento> : "—" },
+                  {
+                    label: "Contraente",
+                    valore: p.cliente ? (
+                      <Collegamento a={`/clienti/${p.cliente.id}`}>{p.cliente.denominazione}</Collegamento>
+                    ) : (
+                      "—"
+                    ),
+                  },
                   { label: "Produttore", valore: p.produttore?.nome ?? "Diretto agenzia" },
                   { label: "Compagnia", valore: p.compagnia?.ragione_sociale },
                   { label: "Ramo", valore: p.ramo ? `${p.ramo.nome} (${p.ramo.codice})` : "—" },
@@ -188,7 +233,7 @@ export default function SchedaPolizza() {
               />
             </Sezione>
 
-            <Sezione titolo="Quietanze" conteggio={quietanze.length} piatta>
+            <Sezione titolo="Quietanze" conteggio={nq} piatta>
               {quietanze.length === 0 ? (
                 <Vuoto>Nessuna quietanza.</Vuoto>
               ) : (
@@ -203,15 +248,19 @@ export default function SchedaPolizza() {
                         dettaglio={
                           <>
                             {data(x.dal)} – {data(x.al)}
-                            {x.acconto>0&&" · acconto "+euro(x.acconto)+" · residuo "+euro(x.premio_lordo-x.acconto)}
+                            {x.acconto > 0 &&
+                              " · acconto " + euro(x.acconto) + " · residuo " + euro(x.premio_lordo - x.acconto)}
                             {x.data_incasso && ` · incassata il ${data(x.data_incasso)}`}
-                            {pag && ` · bonifico del ${data(pag.data_operazione)}${pag.conto ? ` su ${pag.conto.nome}` : ""}`}
+                            {pag &&
+                              ` · bonifico del ${data(pag.data_operazione)}${pag.conto ? ` su ${pag.conto.nome}` : ""}`}
                           </>
                         }
                         pillole={
                           <>
                             <StatoPill tono={qs.tono}>{qs.label}</StatoPill>
-                            {x.stato === "da_incassare" && x.dal < oggi() && <StatoPill tono="problema">In ritardo</StatoPill>}
+                            {x.stato === "da_incassare" && x.dal < oggi() && (
+                              <StatoPill tono="problema">In ritardo</StatoPill>
+                            )}
                           </>
                         }
                         destra={<span className="font-medium">{euro(x.premio_lordo)}</span>}
@@ -220,6 +269,7 @@ export default function SchedaPolizza() {
                   })}
                 </ul>
               )}
+              {(nq > DIMENSIONE || rate.pagina > 1) && <Paginazione {...rate} totale={nq} />}
             </Sezione>
 
             {portafoglio > 0 && (
@@ -246,7 +296,11 @@ export default function SchedaPolizza() {
                       key={x.id}
                       titolo={`Sospesa dal ${data(x.data_sospensione)}`}
                       dettaglio={`${x.motivo ?? ""}${x.quietanze_congelate.length ? ` · ${x.quietanze_congelate.length} rate congelate` : ""}${x.data_riattivazione ? ` · riattivata il ${data(x.data_riattivazione)}` : ""}`}
-                      pillole={<StatoPill tono={x.data_riattivazione ? "neutro" : "attenzione"}>{x.data_riattivazione ? "Riattivata" : "Sospensione"}</StatoPill>}
+                      pillole={
+                        <StatoPill tono={x.data_riattivazione ? "neutro" : "attenzione"}>
+                          {x.data_riattivazione ? "Riattivata" : "Sospensione"}
+                        </StatoPill>
+                      }
                     />
                   ))}
                   {storni.map((x) => (
@@ -262,7 +316,7 @@ export default function SchedaPolizza() {
               </Sezione>
             )}
 
-            <Sezione titolo="Sinistri" conteggio={sinistri.length} piatta>
+            <Sezione titolo="Sinistri" conteggio={ns} piatta>
               {sinistri.length === 0 ? (
                 <Vuoto>Nessun sinistro su questa polizza.</Vuoto>
               ) : (
@@ -277,12 +331,17 @@ export default function SchedaPolizza() {
                         </span>
                       }
                       dettaglio={`Accaduto ${data(x.data_accadimento)}`}
-                      pillole={<StatoPill tono={stato(statiSinistro, x.stato).tono}>{stato(statiSinistro, x.stato).label}</StatoPill>}
+                      pillole={
+                        <StatoPill tono={stato(statiSinistro, x.stato).tono}>
+                          {stato(statiSinistro, x.stato).label}
+                        </StatoPill>
+                      }
                       destra={x.liquidato > 0 ? euro(x.liquidato) : null}
                     />
                   ))}
                 </ul>
               )}
+              {(ns > DIMENSIONE || pratiche.pagina > 1) && <Paginazione {...pratiche} totale={ns} />}
             </Sezione>
           </>
         }
@@ -293,23 +352,27 @@ export default function SchedaPolizza() {
                 colonne={1}
                 voci={[
                   { label: "Incassato", valore: euro(incassato) },
-                  { label: "Da incassare", valore: daIncassare > 0 ? <span className="font-semibold">{euro(daIncassare)}</span> : "Niente" },
+                  {
+                    label: "Da incassare",
+                    valore: daIncassare > 0 ? <span className="font-semibold">{euro(daIncassare)}</span> : "Niente",
+                  },
                 ]}
               />
             </Sezione>
-            {(staff || provvigioni.length > 0) && (
+            {(staff || totali.numero > 0) && (
               <Sezione titolo="Provvigioni">
                 <Dati
                   colonne={1}
                   voci={[
-                    ...(staff ? [{ label: "Dalla compagnia", valore: euro(provvigioni.reduce((t, v) => t + Number(v.importo_compagnia), 0)) }] : []),
+                    ...(staff ? [{ label: "Dalla compagnia", valore: euro(totali.compagnia) }] : []),
                     {
-                      label: provvigioni[0]?.percentuale_produttore != null ? `Al produttore (${percento(provvigioni[0].percentuale_produttore)})` : "Al produttore",
-                      valore: p.produttore ? euro(provvigioni.reduce((t, v) => t + Number(v.importo_produttore), 0)) : "Nessuno: polizza diretta",
+                      label:
+                        totali.percentuale != null ? `Al produttore (${percento(totali.percentuale)})` : "Al produttore",
+                      valore: p.produttore ? euro(totali.produttore) : "Nessuno: polizza diretta",
                     },
                     {
                       label: "Già pagate al produttore",
-                      valore: euro(provvigioni.filter((v) => v.stato_produttore === "pagata").reduce((t, v) => t + Number(v.importo_produttore), 0)),
+                      valore: euro(totali.pagato),
                     },
                   ]}
                 />

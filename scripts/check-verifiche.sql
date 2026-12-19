@@ -96,7 +96,7 @@ begin
   if (j#>>'{soggetti,0,premi}')::numeric is distinct from 350.22 then raise exception 'storno prima nota'; end if;
   insert into gestiquot.riversamenti(compagnia_id,giorno,riferimento,importo)
     select comp,'2026-04-10','Test-'||i,0.01 from generate_series(1,1001) i;
-  j:=gestiquot.estratto_conto('compagnie',comp,null,null,'riversamenti','',25);
+  j:=gestiquot.estratto_conto('compagnie',comp,null,null,'riversamenti','',20);
   if jsonb_array_length(j->'righe')<>3 or (j#>>'{soggetti,0,riversato}')::numeric<>10.01 then raise exception 'paginazione'; end if;
   j:=gestiquot.estratto_conto('compagnie',comp,null,null,'esporta');
   if jsonb_array_length(j->'righe')<>1008 then raise exception 'export %',j->'totale'; end if;

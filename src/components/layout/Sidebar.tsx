@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import {
-  CalendarDays, Receipt, BarChart3,
+  FileCheck2, CalendarDays, Receipt, BarChart3,
   Building,
   Building2,
   Contact,
@@ -44,6 +44,7 @@ export const sezioni: { titolo: string; voci: Voce[] }[] = [
     voci: [
       { a: "/panoramica", label: "Panoramica", icona: LayoutDashboard, ruoli: TUTTI },
       { a: "/polizze", label: "Polizze", icona: FileText, ruoli: TUTTI },
+      { a: "/preventivi", label: "Preventivi inviati", icona: FileCheck2, ruoli: AGENZIA },
       { a: "/scadenzario", label: "Scadenzario", icona: CalendarDays, ruoli: TUTTI },
       { a: "/insoluti", label: "Rate e insoluti", icona: Receipt, ruoli: TUTTI },
       { a: "/sinistri", label: "Sinistri", icona: ShieldAlert, ruoli: TUTTI },

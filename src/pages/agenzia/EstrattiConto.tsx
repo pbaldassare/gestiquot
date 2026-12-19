@@ -1,3 +1,4 @@
+import { useNumeroPagina } from "@/components/Paginazione";
 import { useCallback, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -86,6 +87,7 @@ export default function EstrattiConto() {
   function cambia(p: Record<string, string>, reset = false) {
     const next = new URLSearchParams(params);
     next.delete("pag");
+    if (!("pag" in p)) next.delete("pagina");
     if (reset) {
       next.delete("cerca");
       next.delete("filtro");
@@ -93,6 +95,8 @@ export default function EstrattiConto() {
     Object.entries(p).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     setParams(next);
   }
+  const gruppi = useNumeroPagina();
+  const ordinamento = Number(params.get("ordina") ?? 1);
   const args = {
     p_tipo: tipo,
     p_soggetto: id || null,
@@ -105,20 +109,26 @@ export default function EstrattiConto() {
   };
   async function carica(intero = false) {
     const { data: ris, error } = await supabase.rpc(
-      "estratto_conto",
-      intero ? { ...args, p_sezione: "esporta", p_filtro: "", p_pagina: 0, p_ricerca: "" } : args,
+      intero ? "estratto_conto" : "pagina_estratto",
+      intero
+        ? { ...args, p_sezione: "esporta", p_filtro: "", p_pagina: 0, p_ricerca: "" }
+        : {
+            ...args,
+            p_gruppo: id ? 1 : gruppi.pagina,
+            p_ordine: Number.isInteger(ordinamento) && Math.abs(ordinamento) <= 6 ? ordinamento : 1,
+          },
     );
     if (error || !ris || (id && !ris.soggetti?.length)) throw error ?? new Error("Estratto non disponibile");
-    return ris as Estratto;
+    return ris as Estratto & { totali?: Soggetto; numero_soggetti: number };
   }
   const q = useQuery({
-    queryKey: ["estratto-conto", profilo?.agenzia_id, args],
+    queryKey: ["estratto-conto", profilo?.agenzia_id, args, gruppi.pagina, ordinamento],
     queryFn: () => carica(),
     enabled: !errDate,
     refetchOnWindowFocus: true,
   });
   const e = q.data;
-  const t = somma(e?.soggetti ?? []);
+  const t = e?.totali ?? somma([]);
   const daVerificare = t.anomalie - t.verificate;
   const filtri: [string, string, number][] = [
     ["anomalie", "Da verificare", daVerificare],
@@ -379,6 +389,7 @@ export default function EstrattiConto() {
               <Elenco<Soggetto>
                 largo
                 righe={e.soggetti}
+                paginazione={{ ...gruppi, totale: e.numero_soggetti }}
                 chiave={(s) => s.id}
                 vuoto="Nessuna anagrafica"
                 colonne={[
@@ -484,27 +495,11 @@ export default function EstrattiConto() {
           <Elenco<Movimento>
             largo
             righe={e.righe}
+            paginazione={{ pagina: pag + 1, totale: e.totale, vai: (n) => cambia({ pag: String(n - 1) }) }}
             chiave={(r) => r.sezione + r.chiave}
             vuoto="Nessuna voce per questi filtri"
             colonne={dettagli}
           />
-          {(pag > 0 || e.totale > 40) && (
-            <div className="mt-3 flex items-center justify-between gap-2 text-sm">
-              <Button variant="outline" disabled={!pag} onClick={() => cambia({ pag: String(pag - 1) })}>
-                Indietro
-              </Button>
-              <span>
-                {pag + 1} / {Math.max(1, Math.ceil(e.totale / 40))} · {e.totale} voci
-              </span>
-              <Button
-                variant="outline"
-                disabled={(pag + 1) * 40 >= e.totale}
-                onClick={() => cambia({ pag: String(pag + 1) })}
-              >
-                Avanti
-              </Button>
-            </div>
-          )}
           <p className="mt-4 text-xs text-muted-foreground">
             Excel e PDF includono tutte le sezioni del periodo e dei soggetti selezionati. La ricerca filtra solo il
             dettaglio a video.

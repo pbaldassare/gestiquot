@@ -1,6 +1,6 @@
-import { aggiorna,descriviErrore } from "@/lib/cassa";
+import { aggiorna, descriviErrore } from "@/lib/cassa";
 import { useState } from "react";
-import { Link,useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -31,20 +31,25 @@ interface Riga {
 
 export default function MovimentiBancari() {
   const { profilo } = useAuth();
-  const [,setParams]=useSearchParams();
-  const [conto, setConto] = useState("");
+  const [params, setParams] = useSearchParams();
+  const conto = params.get("conto") ?? "";
   const qc = useQueryClient();
   const [carica, setCarica] = useState(false);
   const [daAbbinare, setDaAbbinare] = useState<Riga | null>(null);
 
   async function annulla(r: Riga) {
-    if (!window.confirm("Annullare l'abbinamento? Sarà ripristinato il residuo delle rate. Per i nuovi incassi verrà registrato uno storno in prima nota.")) return;
+    if (
+      !window.confirm(
+        "Annullare l'abbinamento? Sarà ripristinato il residuo delle rate. Per i nuovi incassi verrà registrato uno storno in prima nota.",
+      )
+    )
+      return;
     const { error } = await supabase.rpc("annulla_abbinamento", { p_movimento: r.id });
     if (error) return void toast.error(descriviErrore(error));
     await aggiorna(qc);
     toast.success("Abbinamento annullato");
   }
-  const conti = useTabella<{id:string;nome:string}>("conti_correnti","id,nome",{colonna:"nome"}).data ?? [];
+  const conti = useTabella<{ id: string; nome: string }>("conti_correnti", "id,nome", { colonna: "nome" }).data ?? [];
 
   return (
     <>
@@ -54,11 +59,19 @@ export default function MovimentiBancari() {
             <span className="text-muted-foreground">Conto</span>
             <select
               value={conto}
-              onChange={(e) => {setConto(e.target.value); setParams(p=>{p.delete("pagina");return p;});}}
+              onChange={(e) => {
+                const id = e.target.value;
+                setParams((p) => {
+                  p.delete("pagina");
+                  if (id) p.set("conto", id);
+                  else p.delete("conto");
+                  return p;
+                });
+              }}
               className="h-10 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Tutti i conti</option>
-              {conti.map(({id, nome}) => (
+              {conti.map(({ id, nome }) => (
                 <option key={id} value={id}>
                   {nome}
                 </option>
@@ -70,13 +83,23 @@ export default function MovimentiBancari() {
           <Upload /> Carica estratto conto
         </Button>
         {profilo?.ruolo === "admin_agenzia" && (
-          <Link to="/impostazioni?scheda=conti" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+          <Link
+            to="/impostazioni?scheda=conti"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
             Gestisci i conti
           </Link>
         )}
       </PageHeader>
       <Elenco<Riga>
-        remoto={{tabella:"movimenti_bancari",ordine:"data_operazione",discendente:true,colonne:["data_operazione","","ordinante","","importo"],filtri:Object.keys(statiMovimento).map(stato=>({stato})),base:conto ? {conto_id:conto} : undefined}}
+        remoto={{
+          tabella: "movimenti_bancari",
+          ordine: "data_operazione",
+          discendente: true,
+          colonne: ["data_operazione", "", "ordinante", "", "importo"],
+          filtri: Object.keys(statiMovimento).map((stato) => ({ stato })),
+          base: conto ? { conto_id: conto } : undefined,
+        }}
         chiave={(r) => r.id}
         testo={(r) => [r.ordinante, r.causale, r.cliente?.denominazione].join(" ")}
         segnapostoCerca="Ordinante, causale…"
@@ -84,12 +107,45 @@ export default function MovimentiBancari() {
         tutti="Tutti"
         schede={Object.entries(statiMovimento).map(([k, v]) => ({ etichetta: v.label, filtro: (r: Riga) => r.stato === k }))}
         colonne={[
-          { titolo: "Data", ordina: (r) => r.data_operazione, cella: (r) => <Doppia su={data(r.data_operazione)} giu={r.data_valuta ? `Valuta ${data(r.data_valuta)}` : undefined} /> },
+          {
+            titolo: "Data",
+            ordina: (r) => r.data_operazione,
+            cella: (r) => (
+              <Doppia su={data(r.data_operazione)} giu={r.data_valuta ? `Valuta ${data(r.data_valuta)}` : undefined} />
+            ),
+          },
           { titolo: "Conto", cella: (r) => r.conto?.nome ?? <span className="text-muted-foreground">—</span> },
-          { titolo: "Ordinante", ordina: (r) => r.ordinante, cella: (r) => <Doppia su={r.ordinante ?? "—"} giu={r.cliente ? <Collegamento a={`/clienti/${r.cliente.id}`}>{r.cliente.denominazione}</Collegamento> : undefined} /> },
-          { titolo: "Causale", className: "md:max-w-[22rem]", cella: (r) => <span className="text-[13px] text-muted-foreground md:line-clamp-2">{r.causale}</span> },
-          { titolo: "Importo", numero: true, ordina: (r) => Number(r.importo), cella: (r) => <span className="font-medium">{euro(r.importo)}</span> },
-          { titolo: "Stato", cella: (r) => <StatoPill tono={stato(statiMovimento, r.stato).tono}>{stato(statiMovimento, r.stato).label}</StatoPill> },
+          {
+            titolo: "Ordinante",
+            ordina: (r) => r.ordinante,
+            cella: (r) => (
+              <Doppia
+                su={r.ordinante ?? "—"}
+                giu={
+                  r.cliente ? (
+                    <Collegamento a={`/clienti/${r.cliente.id}`}>{r.cliente.denominazione}</Collegamento>
+                  ) : undefined
+                }
+              />
+            ),
+          },
+          {
+            titolo: "Causale",
+            className: "md:max-w-[22rem]",
+            cella: (r) => <span className="text-[13px] text-muted-foreground md:line-clamp-2">{r.causale}</span>,
+          },
+          {
+            titolo: "Importo",
+            numero: true,
+            ordina: (r) => Number(r.importo),
+            cella: (r) => <span className="font-medium">{euro(r.importo)}</span>,
+          },
+          {
+            titolo: "Stato",
+            cella: (r) => (
+              <StatoPill tono={stato(statiMovimento, r.stato).tono}>{stato(statiMovimento, r.stato).label}</StatoPill>
+            ),
+          },
           {
             titolo: "Azioni",
             numero: true,

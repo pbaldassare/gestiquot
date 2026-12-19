@@ -28,7 +28,15 @@ type Riga = {
   importo: number;
   causale: string;
   stornata_da?: number;
-  dettagli: { id: string; polizza: string; numero: number; scadenza: string; quota: number; residuo: number; premio: number }[];
+  dettagli: {
+    id: string;
+    polizza: string;
+    numero: number;
+    scadenza: string;
+    quota: number;
+    residuo: number;
+    premio: number;
+  }[];
 };
 type Chiusura = {
   fondo: number;
@@ -257,7 +265,9 @@ function Modulo({ j, tipo, r, chiudi }: { j: Registro; tipo: Azione; r?: Riga; c
   return (
     <Sheet open onOpenChange={(v) => !v && !invio && chiudi()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetTitle>{chiusura ? "Chiusura di cassa" : storno ? "Storno n. " + r?.progressivo : tipo + " di cassa"}</SheetTitle>
+        <SheetTitle>
+          {chiusura ? "Chiusura di cassa" : storno ? "Storno n. " + r?.progressivo : tipo + " di cassa"}
+        </SheetTitle>
         <SheetDescription>
           {data(storno ? giornoRoma() : j.giorno)} ·{" "}
           {chiusura
@@ -353,11 +363,17 @@ export default function PrimaNota() {
   const documento = params.get("ricevuta");
   const [aperto, setAperto] = useState(false);
   const [azione, setAzione] = useState<{ tipo: Azione; r?: Riga; registro: Registro } | null>(null);
-  const [filtro, setFiltro] = useState("");
-  const [pagina, setPagina] = useState(0);
+  const filtro = params.get("cerca") ?? "";
+  const pagina = Math.max(0, Math.min(100000, parseInt(params.get("pagina") || "") || 0));
+  function cambia(f: string, n = 0) {
+    const next = new URLSearchParams(params);
+    if (f) next.set("cerca", f);
+    else next.delete("cerca");
+    if (n) next.set("pagina", String(n));
+    else next.delete("pagina");
+    setParams(next, { replace: true });
+  }
   function scegli(v: string) {
-    setPagina(0);
-    setFiltro("");
     setParams(v ? { giorno: v } : {});
   }
   function ricevuta(id?: string) {
@@ -371,7 +387,11 @@ export default function PrimaNota() {
     staleTime: 0,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("giornale", { p_giorno: giorno, p_pagina: pagina, p_filtro: filtro.trim() });
+      const { data, error } = await supabase.rpc("giornale", {
+        p_giorno: giorno,
+        p_pagina: pagina,
+        p_filtro: filtro.trim(),
+      });
       if (error || !data) throw error ?? new Error();
       return data as Registro;
     },
@@ -471,11 +491,10 @@ export default function PrimaNota() {
             <h2>Movimenti del {data(giorno)}</h2>
             <form
               className="flex items-center gap-2"
-              key={giorno}
+              key={giorno + filtro}
               onSubmit={(e) => {
                 e.preventDefault();
-                setPagina(0);
-                setFiltro(String(new FormData(e.currentTarget).get("filtro") || ""));
+                cambia(String(new FormData(e.currentTarget).get("filtro") || ""));
               }}
             >
               <Input
@@ -486,8 +505,7 @@ export default function PrimaNota() {
                 placeholder="N. ricevuta, cliente, polizza…"
                 onChange={(e) => {
                   if (!e.target.value) {
-                    setFiltro("");
-                    setPagina(0);
+                    cambia("");
                   }
                 }}
               />
@@ -497,6 +515,7 @@ export default function PrimaNota() {
           <Elenco<Riga>
             largo
             righe={j.righe}
+            paginazione={{ pagina: pagina + 1, totale: j.totale, vai: (n) => cambia(filtro, n - 1) }}
             chiave={(r) => r.id}
             vuoto={filtro ? "Nessun movimento corrispondente" : "Nessun movimento registrato nella giornata"}
             colonne={[
@@ -541,22 +560,9 @@ export default function PrimaNota() {
               },
             ]}
           />
-          {(j.totale > 40 || pagina > 0) && (
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <Button variant="outline" disabled={!pagina} onClick={() => setPagina(pagina - 1)}>
-                Indietro
-              </Button>
-              <p>
-                {j.totale} movimenti · pagina {pagina + 1}
-              </p>
-              <Button variant="outline" disabled={(pagina + 1) * 40 >= j.totale} onClick={() => setPagina(pagina + 1)}>
-                Avanti
-              </Button>
-            </div>
-          )}
           <p className="mt-5 text-xs text-muted-foreground">
-            I totali comprendono l’intera giornata. Il registro parte dall’attivazione della cassa. Gli incassi precedenti restano
-            nello storico delle polizze.
+            I totali comprendono l’intera giornata. Il registro parte dall’attivazione della cassa. Gli incassi precedenti
+            restano nello storico delle polizze.
           </p>
         </>
       )}
