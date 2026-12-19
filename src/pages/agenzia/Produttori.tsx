@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { usePortafoglioOmnia } from "@/hooks/usePortafoglioOmnia";
+import ReteOmnia from "./ReteOmnia";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -16,6 +19,7 @@ export interface Produttore {
   utente_id: string | null;
   nome: string;
   codice: string | null;
+  codice_pv_omnia?: string | null;
   codice_fiscale: string | null;
   partita_iva: string | null;
   email: string | null;
@@ -134,14 +138,22 @@ export function ModuloProduttore({
 
 export default function Produttori() {
   const [nuovo, setNuovo] = useState(false);
+  const [params] = useSearchParams();
+  const omnia = usePortafoglioOmnia();
+  if (["rete", "intermediari"].includes(params.get("vista") ?? "")) return <ReteOmnia />;
 
   return (
     <>
       <PageHeader titolo="Produttori">
+        {omnia.data && <Button variant="outline" asChild><Link to="/produttori?vista=rete">Rete vendita Omnia</Link></Button>}
+        {omnia.data && <Button variant="outline" asChild><Link to="/produttori?vista=intermediari">Intermediari dei titoli</Link></Button>}
         <Button className="h-10 px-5" onClick={() => setNuovo(true)}>
           <Plus /> Nuovo produttore
         </Button>
       </PageHeader>
+      {omnia.data && <p className="mb-4 text-sm text-muted-foreground">
+        Il codice identifica il punto vendita Omnia. I clienti sono assegnati quando tutte le loro polizze indicano lo stesso punto vendita.
+      </p>}
       <Elenco<Riga>
         remoto={{
           tabella: "produttori",

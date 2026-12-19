@@ -78,6 +78,18 @@ export default function SchedaProduttore() {
   });
 
   const p = q.data?.produttore;
+  const quote = useQuery({
+    queryKey: ["quote-rete-omnia", profilo?.agenzia_id, id],
+    enabled: staff && !!p?.codice_pv_omnia,
+    queryFn: async () => {
+      const { data: righe, error } = await supabase.from("omnia_rete")
+        .select("periodo,fonte,premi,quota_pv")
+        .eq("agenzia_id", profilo!.agenzia_id!).eq("produttore_id", id!)
+        .order("periodo", { ascending: false }).order("fonte").limit(2);
+      if (error) throw error;
+      return righe.filter((r) => r.periodo === righe[0]?.periodo);
+    },
+  });
   if (!p) return <StatoScheda caricamento={q.isLoading} errore={q.error} assente="Produttore non trovato" />;
   const { clienti, polizze, nc, np, tot } = q.data!;
   const collegamento = "text-primary underline-offset-4 hover:underline";
@@ -105,7 +117,8 @@ export default function SchedaProduttore() {
               </Link>
             )}
             {p.codice && <span className="font-mono text-[13px]">{p.codice}</span>}
-            <span>Provvigione: {percento(p.provvigione_pct)}</span>
+            <span>Percentuale concordata · {percento(p.provvigione_pct)}</span>
+            {staff && p.codice_pv_omnia && <Link className={collegamento} to={"/polizze?stato=0&produttore=" + id}>Tutte le polizze</Link>}
           </>
         }
       />
@@ -155,16 +168,32 @@ export default function SchedaProduttore() {
         }
         laterale={
           <>
-            <Sezione titolo="Riepilogo">
+            {staff && p.codice_pv_omnia && (
+              <Sezione titolo={"Rete Omnia · P.V. " + p.codice_pv_omnia}>
+                {quote.isLoading && <p role="status">Caricamento…</p>}
+                {quote.error && <p role="alert">Dati della rete non disponibili.</p>}
+                {quote.data?.length === 0 && <Vuoto>Nessuna voce nei report della rete importati.</Vuoto>}
+                {quote.data?.map((r) => (
+                  <div key={r.fonte} className="mb-3 text-sm">
+                    <p className="font-semibold">{r.fonte === "incassati" ? "Incassi" : "Insoluti"} · {data(r.periodo).slice(3)}</p>
+                    <p>Premi · {euro(r.premi)}</p>
+                    <p>Provvigioni P.V. · {euro(r.quota_pv)}</p>
+                  </div>
+                ))}
+                <p className="text-xs text-muted-foreground">Importi del report mensile. Pagamenti al produttore da verificare.</p>
+                <Link className={collegamento + " text-sm"} to="/produttori?vista=rete">Riepilogo della rete</Link>
+              </Sezione>
+            )}
+            <Sezione titolo={p.codice_pv_omnia ? "Registrazioni GestiQuot" : "Riepilogo"}>
               <Dati
                 colonne={1}
                 voci={[
                   { label: "Premi in vigore", valore: euro(tot?.premi) },
-                  { label: "Provvigioni maturate", valore: euro(tot?.maturato) },
-                  { label: "Già pagate", valore: euro(tot?.pagato) },
+                  { label: "Provvigioni maturate", valore: euro(p.codice_pv_omnia && !tot?.maturato ? null : tot?.maturato) },
+                  { label: "Già pagate", valore: euro(p.codice_pv_omnia && !tot?.pagato ? null : tot?.pagato) },
                   {
                     label: "Da pagare",
-                    valore: <span className="font-semibold">{euro(tot ? tot.maturato - tot.pagato : null)}</span>,
+                    valore: <span className="font-semibold">{euro(tot && (!p.codice_pv_omnia || tot.maturato || tot.pagato) ? tot.maturato - tot.pagato : null)}</span>,
                   },
                 ]}
               />

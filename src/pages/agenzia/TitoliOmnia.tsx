@@ -39,6 +39,7 @@ const numero = (n: number) => n.toLocaleString("it-IT", { useGrouping: true });
 
 export default function TitoliOmnia({ agenzia }: { agenzia: string }) {
   const [params, imposta] = useSearchParams();
+  const intermediario = params.get("intermediario");
   const q = useQuery({
     queryKey: ["riepilogo_omnia_titoli", agenzia],
     queryFn: async () => {
@@ -67,7 +68,12 @@ export default function TitoliOmnia({ agenzia }: { agenzia: string }) {
               {periodi.map((p) => <option key={p} value={p}>{mese(p)}</option>)}
             </select>
           </label>
-          <section aria-label="Totali del mese prima dei filtri" className="grid gap-4 md:grid-cols-2">
+          {intermediario && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+            <strong>Intermediario · {intermediario}</strong>
+            <Link className="text-primary underline" to={"/produttori?vista=intermediari&periodo=" + periodo}>Intermediari</Link>
+            <Link className="text-primary underline" to={"/omnia?vista=titoli&periodo=" + periodo}>Tutti i titoli</Link>
+          </div>}
+          {!intermediario && <section aria-label="Totali del mese prima dei filtri" className="grid gap-4 md:grid-cols-2">
             {q.data?.filter((t) => t.periodo === periodo).map((t) => (
               <article key={t.fonte} className="rounded-xl border bg-card p-5">
                 <h2 className="font-semibold">{fonti[t.fonte]} · {numero(t.titoli)} titoli</h2>
@@ -81,7 +87,7 @@ export default function TitoliOmnia({ agenzia }: { agenzia: string }) {
                 <p className="text-sm">{numero(t.registrati)} in gestione · {numero(t.da_verificare)} da verificare</p>
               </article>
             ))}
-          </section>
+          </section>}
           <p className="my-4 text-sm text-muted-foreground">
             I totali del mese includono le righe da verificare. Queste righe sono escluse dalle rate operative.
             Il report degli incassi indica solo il mese. L’importazione non genera movimenti di cassa.
@@ -92,7 +98,7 @@ export default function TitoliOmnia({ agenzia }: { agenzia: string }) {
               tabella: "omnia_titoli", ordine: "effetto",
               colonne: ["effetto", "numero", "compagnia", "premio", "provvigione", ""],
               filtri: [{ fonte: "incassati" }, { fonte: "insoluti" }, { da_verificare: true }],
-              base: { periodo, agenzia_id: agenzia },
+              base: { periodo, agenzia_id: agenzia, ...(intermediario && { intermediario }) },
             }}
             chiave={(r) => r.id} testo={(r) => r.numero} tutti="Tutti"
             segnapostoCerca="Polizza, contraente, compagnia o intermediario"

@@ -28,7 +28,7 @@ interface Polizza {
   cliente: { id: string; denominazione: string } | null;
   compagnia: { ragione_sociale: string } | null;
   ramo: { nome: string; codice: string } | null;
-  produttore: { nome: string } | null;
+  produttore: { id: string; nome: string; codice_pv_omnia: string | null } | null;
 }
 interface Collegata {
   id: string;
@@ -90,7 +90,7 @@ export default function SchedaPolizza() {
       const p = await supabase
         .from("polizze")
         .select(
-          "*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:produttori(nome)",
+          "*, cliente:clienti(id, denominazione), compagnia:compagnie(ragione_sociale), ramo:rami(nome, codice), produttore:produttori(id, nome, codice_pv_omnia)",
         )
         .eq("id", id!)
         .maybeSingle();
@@ -180,6 +180,7 @@ export default function SchedaPolizza() {
   } = q.data;
   const s = stato(statiPolizza, p.stato);
   const { incassato, residuo: daIncassare } = totali;
+  const quotaNonIndicata = p.external_id?.startsWith("OMNIA:") && totali.percentuale == null && !totali.produttore;
   const portafoglio = sospensioni.length + storni.length + (sostituita ? 1 : 0) + (sostituitaDa ? 1 : 0);
 
   return (
@@ -222,7 +223,14 @@ export default function SchedaPolizza() {
                       "—"
                     ),
                   },
-                  { label: "Produttore", valore: p.produttore?.nome ?? (p.external_id?.startsWith("OMNIA:") ? "Non indicato" : "Diretto agenzia") },
+                  {
+                    label: "Produttore",
+                    valore: p.produttore ? (
+                      <Collegamento a={"/produttori/" + p.produttore.id}>
+                        {p.produttore.nome}{p.produttore.codice_pv_omnia && " · " + p.produttore.codice_pv_omnia}
+                      </Collegamento>
+                    ) : p.external_id?.startsWith("OMNIA:") ? "Non indicato" : "Diretto agenzia",
+                  },
                   { label: "Compagnia", valore: p.compagnia?.ragione_sociale },
                   { label: "Ramo", valore: p.ramo ? `${p.ramo.nome} (${p.ramo.codice})` : "—" },
                   { label: "Decorrenza", valore: data(p.decorrenza) },
@@ -373,11 +381,11 @@ export default function SchedaPolizza() {
                     {
                       label:
                         totali.percentuale != null ? `Al produttore (${percento(totali.percentuale)})` : "Al produttore",
-                      valore: p.produttore ? euro(totali.produttore) : p.external_id?.startsWith("OMNIA:") ? "Da verificare" : "Polizza diretta",
+                      valore: quotaNonIndicata ? "Quota per rata non disponibile" : p.produttore ? euro(totali.produttore) : "Polizza diretta",
                     },
                     {
                       label: "Già pagate al produttore",
-                      valore: !p.produttore && p.external_id?.startsWith("OMNIA:") ? "—" : euro(totali.pagato),
+                      valore: quotaNonIndicata ? "—" : euro(totali.pagato),
                     },
                   ]}
                 />

@@ -255,7 +255,7 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
     colonna: "ragione_sociale",
   });
   const rami = useTabella<Opzione>("rami", "id,nome", { colonna: "nome" });
-  const produttori = useTabella<Opzione>("produttori", "id,nome", { colonna: "nome" });
+  const produttori = useTabella<Opzione & { codice_pv_omnia: string | null }>("produttori", "id,nome,codice_pv_omnia", { colonna: "nome" });
   const persone = useQuery({
     queryKey: ["incaricati", profilo?.agenzia_id, soloOmnia.data],
     enabled: staff && soloOmnia.isSuccess,
@@ -380,7 +380,7 @@ function Lista({ rate, preventivi = false }: { rate: boolean; preventivi?: boole
         {staff &&
           filtro("produttore", "Tutti i produttori", [
             { id: "diretto", nome: "Senza produttore assegnato" },
-            ...(produttori.data ?? []),
+            ...(produttori.data ?? []).map((p) => ({ id: p.id, nome: [p.nome, p.codice_pv_omnia].filter(Boolean).join(" · ") })),
           ])}
         {staff &&
           !preventivi &&

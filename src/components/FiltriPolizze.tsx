@@ -32,7 +32,7 @@ export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
   const co = useTabella<{ id: string; ragione_sociale: string }>("compagnie", "id,ragione_sociale", {
     colonna: "ragione_sociale",
   });
-  const pr = useTabella<Opzione>("produttori", "id,nome", { colonna: "nome" });
+  const pr = useTabella<Opzione & { codice_pv_omnia: string | null }>("produttori", "id,nome,codice_pv_omnia", { colonna: "nome" });
   const ra = useTabella<{ id: number; nome: string }>("rami", "id,nome", { colonna: "nome" });
   const catalogo: Catalogo = {
     compagnia: co.data?.map((x) => ({ id: x.id, nome: x.ragione_sociale })) ?? [],
@@ -196,7 +196,10 @@ export default function FiltriPolizze({ filtri }: { filtri: Filtri }) {
         {elenco("compagnia", "Compagnia", catalogo.compagnia, "Tutte")}
         {elenco("ramo", "Ramo", catalogo.ramo, "Tutti")}
         {profilo?.ruolo !== "produttore" &&
-          elenco("produttore", "Produttore", [{ id: "diretto", nome: "Senza produttore assegnato" }, ...catalogo.produttore], "Tutti")}
+          elenco("produttore", "Produttore", [
+            { id: "diretto", nome: "Senza produttore assegnato" },
+            ...(pr.data ?? []).map((p) => ({ id: p.id, nome: [p.nome, p.codice_pv_omnia].filter(Boolean).join(" · ") })),
+          ], "Tutti")}
         {elenco(
           "tipo",
           "Tipo polizza",
